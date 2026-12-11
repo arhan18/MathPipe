@@ -1,160 +1,173 @@
-"""Modal deployment for the MathPipe processor (Phase 9-ops).
+"""MathPipe converter on Modal: GLM-OCR on a GPU, scale to zero. Deploy: modal deploy modal_app.py"""
+from __future__ import annotations
 
-Deploy: `modal deploy modal_app.py` (needs MODAL_TOKEN_ID/SECRET).
-The webhook is called by the web app after job creation; it runs the staged
-pipeline, builds the DOCX, persists artifacts, meters usage, and notifies.
-
-Secrets required in Modal: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
-RESEND_API_KEY (optional — notifications skip cleanly without it).
-"""
+import hashlib
+import hmac
 import io
 import json
 import os
+import tempfile
+import time
+import urllib.error
 import urllib.request
 
 import modal
 
+MODEL_ID = "zai-org/GLM-OCR"
+APP_NAME = "mathpipe-converter"
+MAX_PDF_BYTES = 100 * 1024 * 1024
+DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _download_model() -> None:
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(MODEL_ID)
+
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("pypdf==6.19.0", "pdfplumber==0.11.10", "pdfminer.six==20260107",
-                 "pillow==12.3.0", "pypdfium2==5.14.0", "python-docx==1.2.0",
-                 "jsonschema==4.26.0", "supabase==2.117.2", "resend==2.0.0")
+    .pip_install(
+        "torch==2.6.0",
+        "transformers>=4.57",
+        "accelerate",
+        "huggingface_hub",
+        "pillow",
+        "pypdfium2",
+        "pdfplumber",
+        "python-docx",
+        "jsonschema",
+        "fastapi[standard]",
+    )
+    .env({"MATHPIPE_OCR_BACKEND": "transformers", "HF_HUB_ENABLE_HF_TRANSFER": "0"})
+    .run_function(_download_model)
     .add_local_dir("src", remote_path="/root/src")
+    .add_local_dir("../../packages/document-model/schemas", remote_path="/root/packages/document-model/schemas")
 )
 
-app = modal.App("mathpipe-processor", image=image)
-
-MAX_PAGES = 1000
-MAX_SECONDS = 1800
+app = modal.App(APP_NAME, image=image)
+secret = modal.Secret.from_name("mathpipe-converter")  # keys: CONVERTER_TOKEN, CALLBACK_SECRET
 
 
-def _supabase():
-    from supabase import create_client
-
-    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+def _sign(body: bytes, key: str) -> str:
+    return hmac.new(key.encode("utf-8"), body, hashlib.sha256).hexdigest()
 
 
-def _download(supabase, bucket: str, key: str) -> bytes:
-    data = supabase.storage.from_(bucket).download(key)
-    if isinstance(data, bytes):
-        return data
-    return data.read() if hasattr(data, "read") else bytes(data)
-
-
-def _set_state(supabase, job_id: str, state: str, patch: dict | None = None):
-    body = {"state": state, "updated_at": "now()"}
-    if patch:
-        body.update(patch)
-    supabase.table("conversion_jobs").update(body).eq("id", job_id).execute()
-
-
-def _event(supabase, job_id: str, sequence: int, type_: str, state: str, payload: dict | None = None):
-    supabase.table("job_events").insert({
-        "job_id": job_id, "sequence": sequence, "type": type_,
-        "state": state, "stage": state, "payload": payload or {},
-    }).execute()
-
-
-def _notify(email: str | None, subject: str, text: str):
-    key = os.environ.get("RESEND_API_KEY", "")
-    if not key or not email:
-        return
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=json.dumps({"from": os.environ.get("RESEND_FROM", "MathPipe <hello@arhanahmad.com>"),
-                         "to": email, "subject": subject, "text": text}).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
+def _http(
+    method: str,
+    url: str,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 120,
+) -> bytes:
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     try:
-        urllib.request.urlopen(req, timeout=30)
-    except Exception:
-        pass  # notifications never fail the job
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code}") from exc
 
 
-@app.function(timeout=MAX_SECONDS, secrets=[modal.Secret.from_name("mathpipe-prod")])
-def run_job(payload: dict):
-    """Background worker: full pipeline. Spawned by the webhook, never awaited."""
-    import sys
-
-    sys.path.insert(0, "/root")
-    from src.cli import _figure_assets_from_model
-    from src.pipeline.runner import run_pipeline
-    from src.word.builder import build_docx
-
-    supabase = _supabase()
-    job_id = payload["job_id"]
-    mode = payload.get("mode", "standard")
-    page_range = payload.get("page_range")
-    if page_range:
-        print(f"[modal_app] job {job_id} requested page_range: {page_range}")
-    job = supabase.table("conversion_jobs").select("*").eq("id", job_id).maybe_single().execute().data
-    if not job:
-        return {"ok": False, "error": "unknown job"}
-
-    seq = [int(job.get("sequence", 0))]
-
-    def bump(state: str, patch: dict | None = None):
-        seq[0] += 1
-        _set_state(supabase, job_id, state, {**(patch or {}), "sequence": seq[0]})
-        _event(supabase, job_id, seq[0], "job.stage", state)
-
-    try:
-        bump("analyzing")
-        pdf_bytes = _download(supabase, payload.get("source_bucket", "mathpipe-files"), payload["source_key"])
-        tmp_pdf = f"/tmp/{job_id}.pdf"
-        with open(tmp_pdf, "wb") as f:
-            f.write(pdf_bytes)
-
-        bump("processing")
-        result = run_pipeline(tmp_pdf, source_name="source.pdf",
-                              max_bytes=250 * 1024 * 1024, max_pages=MAX_PAGES, mode=mode)
-        if not result.ok or result.model is None:
-            bump("failed", {"error_code": result.error_code, "retryable": True})
-            return {"ok": False, "error": result.error_code}
-
-        bump("reconstructing")
-        docx_bytes, report = build_docx(
-            result.model, figures=_figure_assets_from_model(result.model))
-
-        out_key = f"users/{job['user_id']}/jobs/{job_id}/output.docx"
-        supabase.storage.from_(payload.get("source_bucket", "mathpipe-files")).upload(
-            out_key, docx_bytes, {"content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "upsert": "true"})
-        supabase.table("conversion_artifacts").insert({
-            "job_id": job_id, "user_id": job["user_id"], "kind": "output",
-            "storage_key": out_key, "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "size_bytes": len(docx_bytes),
-        }).execute()
-
-        pages = result.model["document"]["metadata"]["pageCount"]
-        verified = mode == "verified"
-        supabase.table("usage_events").insert({
-            "user_id": job["user_id"], "kind": "conversion_page_consumed",
-            "quantity": pages, "job_id": job_id}).execute()
-        if verified:
-            supabase.table("usage_events").insert({
-                "user_id": job["user_id"], "kind": "verification_page_consumed",
-                "quantity": pages, "job_id": job_id}).execute()
-
-        final = "completed_with_warnings" if not (result.verification or {}).get("shippable", True) else "completed"
-        bump("finalizing")
-        bump(final, {"artifact_id": out_key,
-                     "warning_count": (result.verification or {}).get("issues", 0)})
-        _notify(payload.get("user_email"),
-                f"Your Word document is ready ({pages} pages)",
-                f"Download it from your MathPipe history.")
-        return {"ok": True, "pages": pages, "report": report}
-    except Exception as exc:  # noqa: BLE001 — job must land failed, never lost
+def _callback(url: str, payload: dict) -> None:
+    body = json.dumps(payload).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "X-MathPipe-Signature": _sign(body, os.environ["CALLBACK_SECRET"]),
+    }
+    for delay in (2, 4, 8, None):
         try:
-            bump("failed", {"error_code": "PROCESSING_FAILED", "retryable": True})
+            _http("POST", url, data=body, headers=headers, timeout=30)
+            return
         except Exception:
-            pass
-        return {"ok": False, "error": str(exc)[:200]}
+            if delay is None:
+                return
+            time.sleep(delay)
 
 
-@app.function(secrets=[modal.Secret.from_name("mathpipe-prod")])
-@modal.web_endpoint(method="POST")
-def convert(payload: dict):
-    """Fast-accept endpoint: spawns the worker, returns immediately."""
-    run_job.spawn(payload)
-    return {"ok": True, "accepted": payload.get("job_id")}
+def _tiny_png() -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@app.cls(gpu="L4", secrets=[secret], timeout=3600, scaledown_window=120, max_containers=3)
+class Converter:
+    @modal.enter()
+    def load(self) -> None:
+        import sys
+
+        sys.path.insert(0, "/root")
+        from src.ocr.engine import TransformersBackend
+
+        self.backend = TransformersBackend(MODEL_ID)
+        self.backend.recognize(_tiny_png())
+
+    @modal.method()
+    def convert(self, job: dict) -> dict:
+        job_id = job["job_id"]
+        callback_url = job["callback_url"]
+        tmp_path: str | None = None
+        _callback(callback_url, {"job_id": job_id, "state": "processing"})
+        try:
+            pdf_bytes = _http("GET", job["pdf_url"])
+            if len(pdf_bytes) > MAX_PDF_BYTES:
+                payload = {"job_id": job_id, "state": "failed", "error_code": "file_too_large"}
+                _callback(callback_url, payload)
+                return payload
+
+            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                tmp.write(pdf_bytes)
+                tmp_path = tmp.name
+
+            from src.ocr.pipeline import convert_pdf_ocr
+
+            docx_bytes, report = convert_pdf_ocr(
+                tmp_path,
+                backend=self.backend,
+                first_page=job.get("first_page", 1),
+                last_page=job.get("last_page"),
+            )
+            _http("PUT", job["upload_url"], docx_bytes, {"Content-Type": DOCX_CONTENT_TYPE})
+
+            state = "completed" if report["equation_fallbacks"] == 0 else "completed_with_warnings"
+            payload = {
+                "job_id": job_id,
+                "state": state,
+                "pages": report["pages"],
+                "equations": report["equations"],
+                "equation_fallbacks": report["equation_fallbacks"],
+                "figures": report["figures"],
+                "seconds": report["seconds"],
+            }
+            _callback(callback_url, payload)
+            return payload
+        except Exception:
+            payload = {"job_id": job_id, "state": "failed", "error_code": "conversion_error"}
+            _callback(callback_url, payload)
+            return payload
+        finally:
+            if tmp_path is not None and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+
+@app.function(secrets=[secret])
+@modal.fastapi_endpoint(method="POST")
+def start(request_body: dict) -> dict:
+    token = request_body.get("token")
+    if not isinstance(token, str) or not hmac.compare_digest(token, os.environ["CONVERTER_TOKEN"]):
+        return {"ok": False, "error": "unauthorized"}
+
+    job_id = request_body.get("job_id")
+    pdf_url = request_body.get("pdf_url")
+    upload_url = request_body.get("upload_url")
+    callback_url = request_body.get("callback_url")
+    if not all(isinstance(v, str) and v for v in (job_id, pdf_url, upload_url, callback_url)):
+        return {"ok": False, "error": "bad_request"}
+    if not all(u.startswith("https://") for u in (pdf_url, upload_url, callback_url)):
+        return {"ok": False, "error": "bad_request"}
+
+    job = {k: v for k, v in request_body.items() if k != "token"}
+    call = Converter().convert.spawn(job)
+    return {"ok": True, "call_id": call.object_id}

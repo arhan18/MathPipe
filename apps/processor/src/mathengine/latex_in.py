@@ -95,6 +95,9 @@ class Parser:
         return nodes[0] if len(nodes) == 1 else row(*nodes)
 
     def _parse_command(self, cmd: str) -> dict | None:
+        if cmd in ["{", "}", "|", "%", "$", "#", "&", "_"]:
+            mapping = {"{": "{", "}": "}", "|": "‖", "%": "%", "$": "$", "#": "#", "&": "&", "_": "_"}
+            return text(mapping[cmd])
         if cmd in COMMANDS:
             return text(COMMANDS[cmd])
         if cmd in ["text", "mathrm", "operatorname"]:
@@ -134,7 +137,7 @@ class Parser:
             return fence(left, right, inner)
         if cmd == "begin":
             return self._env()
-        if cmd in [",", ";", "!", "quad", "qquad", " "]:
+        if cmd in [",", ";", "!", "quad", "qquad", " ", ":"]:
             return None
         raise LatexParseError(f"Unknown command: {cmd}")
 
