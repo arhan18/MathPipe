@@ -40,3 +40,4 @@ coverage/
 # Local run artifacts
 job-*/
 backups/
+.boss/runs/
