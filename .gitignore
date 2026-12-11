@@ -41,3 +41,4 @@ coverage/
 job-*/
 backups/
 .boss/runs/
+.boss/mockups/*.png
