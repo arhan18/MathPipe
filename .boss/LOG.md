@@ -19,3 +19,8 @@
 - User rejected round A: wants same system as startplate.dev (Sketchbook: DataFast/ShipFast feel, Bricolage 800 + DM Sans + JetBrains Mono + Excalifont hand notes, paper/forest/lime/pen tokens).
 - Ref uploaded: startplate-site/.boss/mockups/r1-A-sketchbook.jpg. Generated B1 desktop + mobile (free trial, 0 credits).
 - Build fixes vs mockup: nav Sign in must be ghost (one filled forest button per viewport); mobile h1 Bricolage 800; real typeset math via KaTeX/MathML.
+
+## Phase 4 (2026-12-11)
+- Design locked by user: Sketchbook (B1). DESIGN.md + .boss/PLAN.md written.
+- Neon review: 12 findings, all verified against code and applied (React 19 JSX type, convert multi-file + failed phase + download, convert metadata layout, compat tokens through admin, SiteNav getSession not getUser, open-redirect/jobId validation, FAQ/plan data briefs, canonical inheritance, 44px buttons, BeforeAfter stacking, overflow-x clip, reveal flash).
+- Next: W0 setup, W1 foundation briefs.
