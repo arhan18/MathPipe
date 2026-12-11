@@ -14,3 +14,8 @@
 - Higgsfield free trial (unlim until 2026-12-13T08:58Z), model nano_banana_pro requested (server ran nano_banana_2). 4 desktop mockups -> .boss/mockups/A1-A4. 0 credits spent.
 - Model slips to fix in build: A1 lorem in specimen + "Copyright 2022"; A3 wordmark shows "Marginalia Press" not MathPipe, duplicate Sign in; A4 two upload panels, lorem.
 - Waiting: DESIGN GATE (pick direction). Mobile mockups after pick.
+
+## Phase 3 round B (2026-12-11)
+- User rejected round A: wants same system as startplate.dev (Sketchbook: DataFast/ShipFast feel, Bricolage 800 + DM Sans + JetBrains Mono + Excalifont hand notes, paper/forest/lime/pen tokens).
+- Ref uploaded: startplate-site/.boss/mockups/r1-A-sketchbook.jpg. Generated B1 desktop + mobile (free trial, 0 credits).
+- Build fixes vs mockup: nav Sign in must be ghost (one filled forest button per viewport); mobile h1 Bricolage 800; real typeset math via KaTeX/MathML.
