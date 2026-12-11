@@ -42,3 +42,5 @@ job-*/
 backups/
 .boss/runs/
 .boss/mockups/*.png
+.next
+.open-next

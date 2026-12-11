@@ -15,9 +15,12 @@
   },
   "dependencies": {
     "@designcodeio/threeui": "^1.2.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/fragment-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@mathpipe/billing": "workspace:^",
     "@mathpipe/db": "workspace:^",
     "@mathpipe/email": "workspace:^",

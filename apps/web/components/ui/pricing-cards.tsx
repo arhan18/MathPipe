@@ -1,9 +1,8 @@
 "use client";
-
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { CheckIcon, CrossCircledIcon, ArrowRightIcon } from "@radix-ui/react-icons";
+import { CheckIcon, Cross2Icon, ArrowRightIcon } from "@radix-ui/react-icons";
 
 export interface PricingFeature {
   name: string;
@@ -45,139 +44,108 @@ export function PricingCards({
   ...props
 }: PricingCardsProps) {
   return (
-    <section
-      className={cn(
-                "bg-background text-foreground",
-                "py-12 sm:py-24 md:py-32 px-4",
-                "overflow-visible pb-8",
-        sectionClassName,
-      )}
-    >
-      <div className={cn("w-full max-w-5xl mx-auto px-4", containerClassName)} {...props}>
-        <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-8", className)}>
-          {tiers.map((tier) => (
-            <div
-              key={tier.name}
-              className={cn(
-                "relative group",
-                "rounded-2xl transition-all duration-500",
-                tier.highlight
-                  ? "bg-gradient-to-b from-neutral-950 to-neutral-900 dark:from-neutral-900 dark:to-neutral-950"
-                  : "bg-white dark:bg-neutral-900",
-                "border border-neutral-200 dark:border-neutral-800",
-                "hover:border-neutral-300 dark:hover:border-neutral-700",
-                                "hover:shadow-[0_8px_40px_-12px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_8px_40px_-12px_rgba(0,0,0,0.3)]",
-                                tier.highlight && "ring-1 ring-accent/60 shadow-[0_0_50px_-12px_rgba(110,168,255,0.4)]",
-                                cardClassName,
-                            )}
-                        >
-                            {tier.highlight && (
-                                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-accent px-4 py-1 text-xs font-bold uppercase tracking-widest text-ink">
-                                    Most popular
-                                </span>
-                            )}
-              <div className="p-10 flex flex-col h-full">
-                <div className="space-y-4">
-                  <h3
-                    className={cn(
-                      "text-lg uppercase tracking-wider font-medium",
-                      tier.highlight ? "text-white" : "text-neutral-900 dark:text-white",
-                    )}
-                  >
-                    {tier.name}
-                  </h3>
-                  <div className="flex items-baseline gap-2">
-                    <span
-                      className={cn(
-                        "text-5xl font-light",
-                        tier.highlight ? "text-white" : "text-neutral-900 dark:text-white",
-                      )}
-                    >
-                      {tier.priceSymbol ?? "$"}
-                      {tier.price.toLocaleString(tier.priceLocale ?? "en-US")}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-sm",
-                        tier.highlight ? "text-neutral-400" : "text-neutral-500 dark:text-neutral-400",
-                      )}
-                    >
-                      {tier.interval || "one-time"}
-                    </span>
-                  </div>
-                  <p
-                    className={cn(
-                      "text-sm pb-6 border-b",
-                      tier.highlight
-                        ? "text-neutral-400 border-neutral-800"
-                        : "text-neutral-500 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800",
-                    )}
-                  >
-                    {tier.description}
-                  </p>
+    <div className={cn("w-full", sectionClassName)}>
+      <div className={cn("mx-auto w-full max-w-[1160px]", containerClassName)} {...props}>
+        <div className={cn("grid grid-cols-1 gap-5 md:grid-cols-2", className)}>
+          {tiers.map((tier) => {
+            const formattedPrice = `${tier.priceSymbol ?? "$"}${tier.price.toLocaleString(
+              tier.priceLocale ?? "en-US"
+            )}`;
+            const intervalLabel =
+              tier.interval === "monthly"
+                ? "/ month"
+                : tier.interval === "forever"
+                  ? "forever"
+                  : tier.interval || "one-time";
+            const visibleFeatures = tier.features.filter(
+              (f) => !/coming soon/i.test(f.name)
+            );
+            const buttonVariant = tier.highlight ? "default" : "outline";
+
+            return (
+              <article
+                key={tier.name}
+                className={cn(
+                  "relative flex flex-col rounded-[14px] border bg-card p-7 shadow-card",
+                  tier.highlight ? "border-2 border-forest" : "border-line",
+                  cardClassName
+                )}
+              >
+                {tier.highlight && (
+                  <span className="absolute -top-3 left-6 rounded-full bg-lime px-3 py-1 text-xs font-semibold text-ink">
+                    Most popular
+                  </span>
+                )}
+
+                <h3 className="font-display text-[1.375rem] font-bold text-ink">
+                  {tier.name}
+                </h3>
+
+                <div className="mt-3 flex items-baseline gap-1.5">
+                  <span className="font-display text-[2.5rem] font-extrabold leading-none tracking-[-0.02em] text-ink">
+                    {formattedPrice}
+                  </span>
+                  <span className="text-sm text-ink-3">{intervalLabel}</span>
                 </div>
 
-                <div className="mt-8 space-y-4 flex-grow">
-                  {tier.features.map((feature) => (
-                    <div key={feature.name} className="flex items-center gap-3">
-                      <div
-                        className={cn(
-                          "flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center",
-                          feature.included
-                            ? tier.highlight
-                              ? "text-white"
-                              : "text-neutral-900 dark:text-white"
-                            : "text-neutral-300 dark:text-neutral-700",
+                <p className="mt-3 border-b border-line pb-5 text-sm text-ink-2">
+                  {tier.description}
+                </p>
+
+                <ul className="mt-5 flex-1 space-y-3">
+                  {visibleFeatures.map((feature) => (
+                    <li key={feature.name} className="flex items-start gap-3 text-sm">
+                      <span className="mt-0.5" aria-hidden="true">
+                        {feature.included ? (
+                          <CheckIcon className="h-4 w-4 text-forest" />
+                        ) : (
+                          <Cross2Icon className="h-4 w-4 text-ink-3" />
                         )}
-                      >
-                        {feature.included ? <CheckIcon className="w-3.5 h-3.5" /> : <CrossCircledIcon className="w-3.5 h-3.5" />}
-                      </div>
+                      </span>
                       <span
-                        className={cn(
-                          "text-sm",
-                          tier.highlight ? "text-neutral-300" : "text-neutral-600 dark:text-neutral-300",
-                        )}
+                        className={
+                          feature.included
+                            ? "text-ink"
+                            : "text-ink-3 line-through decoration-ink-3/40"
+                        }
                       >
                         {feature.name}
+                        {!feature.included && (
+                          <span className="sr-only"> (not included)</span>
+                        )}
                       </span>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
 
                 {tier.cta && (
-                  <div className="mt-8">
-                    <Button
-                      className={cn(
-                        "w-full h-12 group relative",
-                        tier.highlight
-                          ? "bg-white hover:bg-neutral-100 text-neutral-900"
-                          : "bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900",
-                        "transition-all duration-300",
-                      )}
-                      onClick={tier.cta.onClick}
-                      asChild={Boolean(tier.cta.href)}
-                    >
-                      {tier.cta.href ? (
+                  <div className="mt-7">
+                    {tier.cta.href ? (
+                      <Button asChild size="lg" variant={buttonVariant} className="w-full">
                         <a href={tier.cta.href}>
-                          <span className="relative z-10 flex items-center justify-center gap-2 font-medium tracking-wide">
-                            {tier.cta.text}
-                            <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                          </span>
-                        </a>
-                      ) : (
-                        <span className="relative z-10 flex items-center justify-center gap-2 font-medium tracking-wide">
                           {tier.cta.text}
-                          <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                        </span>
-                      )}
-                    </Button>
+                          <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+                        </a>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="lg"
+                        variant={buttonVariant}
+                        className="w-full"
+                        onClick={tier.cta.onClick}
+                      >
+                        {tier.cta.text}
+                        <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 )}
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

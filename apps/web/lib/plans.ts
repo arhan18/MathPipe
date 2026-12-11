@@ -46,7 +46,6 @@ export function tiersForCountry(country: string): PricingTier[] {
         { name: "10 pages / month", included: true },
         { name: "Standard conversion", included: true },
         { name: "Native editable equations", included: true },
-        { name: "AI verification (coming soon)", included: false },
         { name: "Batch conversion", included: false },
       ],
       cta: { text: "Convert free", href: "/convert" },
@@ -61,7 +60,6 @@ export function tiersForCountry(country: string): PricingTier[] {
       highlight: true,
       features: [
         { name: "500 pages / month", included: true },
-        { name: "AI verification (coming soon)", included: false },
         { name: "Priority processing", included: true },
         { name: "Conversion history", included: true },
         { name: "Batch conversion", included: false },
@@ -77,7 +75,6 @@ export function tiersForCountry(country: string): PricingTier[] {
       description: "For heavy educators and creators.",
       features: [
         { name: "1,500 pages / month", included: true },
-        { name: "AI verification (coming soon)", included: false },
         { name: "Priority processing", included: true },
         { name: "Batch conversion", included: true },
       ],
@@ -92,7 +89,6 @@ export function tiersForCountry(country: string): PricingTier[] {
       description: "For publishers, EdTech and teams.",
       features: [
         { name: "5,000+ pages / month", included: true },
-        { name: "AI verification (coming soon)", included: false },
         { name: "Batch conversion", included: true },
         { name: "Dedicated support", included: true },
       ],

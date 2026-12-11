@@ -1,111 +1,220 @@
 @import "tailwindcss";
 @import "@designcodeio/threeui/style.css";
 
-@theme {
-  --color-ink: #07080c;
-  --color-ink-soft: #0d0f16;
-  --color-paper: #f4f2ec;
-  --color-accent: #6ea8ff;
-  --color-accent-warm: #ffb86b;
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-sans: "Inter", -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Fragment Mono", ui-monospace, SFMono-Regular, monospace;
+@font-face {
+  font-family: "Excalifont";
+  src: url("/fonts/excalifont-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-  /* shadcn tokens (dark) — required by Button / PricingCards */
-  --color-background: #07080c;
-  --color-foreground: #ece9e2;
-  --color-primary: #ece9e2;
-  --color-primary-foreground: #07080c;
-  --color-secondary: #1a1d27;
-  --color-secondary-foreground: #ece9e2;
-  --color-muted: #1a1d27;
-  --color-muted-foreground: #a1a1aa;
-  --color-accent-foreground: #07080c;
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #fafafa;
-  --color-border: rgba(255, 255, 255, 0.1);
-  --color-input: rgba(255, 255, 255, 0.15);
-  --color-ring: #6ea8ff;
+@theme {
+  --color-paper: #F7F5EE;
+  --color-paper-2: #EFECE2;
+  --color-card: #FFFFFF;
+  --color-ink: #14201A;
+  --color-ink-2: #3D4A43;
+  --color-ink-3: #5C6862;
+  --color-line: #E4E0D4;
+  --color-forest: #1E5B3A;
+  --color-forest-700: #164A2F;
+  --color-lime: #D4F45C;
+  --color-pen: #2457D6;
+  --color-pill-fg: #E9F7C9;
+  --color-danger: #B42318;
+  --color-ok: #1E7A46;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-hand: "Excalifont", "Comic Sans MS", cursive;
+  --font-math: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
+  --shadow-card: 0 1px 2px rgba(20,32,26,.06);
+  --shadow-lift: 0 30px 60px -30px rgba(20,32,26,.35);
+  --shadow-btn: 0 8px 18px -8px rgba(20,32,26,.45), inset 0 -2px 0 rgba(0,0,0,.25);
+  --ease-out-quart: cubic-bezier(.22,1,.36,1);
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-forest);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--color-paper-2);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-paper-2);
+  --color-muted-foreground: var(--color-ink-3);
+  --color-accent: var(--color-forest);
+  --color-accent-foreground: #FFFFFF;
+  --color-accent-warm: var(--color-forest);
+  --color-destructive: var(--color-danger);
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-forest);
+  /* transitional: remove in brief 60 */
+  --color-ink-soft: var(--color-card);
+  --color-neutral-100: var(--color-ink);
+  --color-neutral-200: var(--color-ink);
+  --color-neutral-300: var(--color-ink-2);
+  --color-neutral-400: var(--color-ink-3);
+  --color-neutral-500: var(--color-ink-3);
+  --color-neutral-600: var(--color-ink-2);
+  --color-neutral-700: var(--color-ink-2);
+  --color-neutral-800: var(--color-line);
+  --color-neutral-900: var(--color-ink);
+  --color-neutral-950: var(--color-ink);
+  --color-red-200: var(--color-danger);
+  --color-red-300: var(--color-danger);
+  --color-red-400: var(--color-danger);
+  --color-green-400: var(--color-ok);
+  --color-emerald-400: var(--color-ok);
+  --color-amber-400: #8A5A00;
 }
 
 html {
+  color-scheme: light;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--color-ink);
-  color: #ece9e2;
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
-/* Host frame for ThreeUI showcase components (consumer-defined). */
-.shader-frame {
+h1, h2, h3 {
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+math {
+  font-family: var(--font-math);
+}
+
+::selection {
+  background: var(--color-lime);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+input, select, textarea {
+  font-size: max(16px, 1rem);
+}
+
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  background: var(--color-ink);
+  color: #FFFFFF;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.hl {
   position: relative;
-  overflow: hidden;
+  background: none;
+  color: inherit;
+  padding: 0 .08em;
+  white-space: nowrap;
+  isolation: isolate;
 }
 
-/* Inset site header: clips the dock showcase to bar height. */
-.mp-header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  height: 104px;
-  overflow: hidden;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+.hl::before {
+  content: "";
+  position: absolute;
+  inset: 0.52em -0.12em 0.02em -0.08em;
+  background: var(--color-lime);
+  border-radius: 6px 14px 8px 12px;
+  transform: rotate(-1.5deg) scaleX(0);
+  transform-origin: left center;
+  z-index: -1;
+  animation: hl-draw 600ms var(--ease-out-quart) 300ms forwards;
 }
 
-.mp-header .animated-top-dock-component {
-  height: 104px;
-  min-height: 104px;
-  place-items: start center;
-}
-
-/* Center the bar vertically so magnified items have room to grow downward
-   (base bar ≈ 48–68px + ~20px hover growth needs ≈ 22px clearance). */
-.mp-header .atd-modern__bar {
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-/* Dock typography: Inter replaces the fallback stack (header structure untouched). */
-.mp-header .atd-modern__bar,
-.mp-header .atd-modern__dock,
-.mp-header .atd-modern__actions {
-  font-family: "Inter", -apple-system, "Segoe UI", sans-serif;
-}
-
-.mp-header .atd-modern__word {
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* Mobile: dock overflows with icon labels + actions at 390px. Hide the
-   label spans and keep only Convert + Dashboard so the header fits. */
-@media (max-width: 640px) {
-  .mp-header .atd-modern__dock .atd-modern__item:nth-child(2),
-  .mp-header .atd-modern__dock .atd-modern__item:nth-child(3),
-  .mp-header .atd-modern__dock .atd-modern__item:nth-child(4) {
-    display: none;
-  }
-  .mp-header .atd-modern__dock .atd-modern__item span:not(.atd-modern__icon) {
-    display: none;
-  }
-  .mp-header .atd-modern__actions .atd-modern__ghost {
-    display: none;
+@keyframes hl-draw {
+  to {
+    transform: rotate(-1.5deg) scaleX(1);
   }
 }
 
-/* Ghost renders as a link here (authored CSS targets a <button>), so restore
-   the action-height box with flex centering to match the CTA. */
-.mp-header .atd-modern__ghost {
-  display: inline-flex;
-  align-items: center;
+.js-reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 600ms var(--ease-out-quart), transform 600ms var(--ease-out-quart);
+}
+
+.js-reveal [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* transitional: remove in brief 60 */
+.border-white\/5,
+.border-white\/10,
+.border-white\/15,
+.border-white\/20,
+.border-white\/25 {
+  border-color: var(--color-line);
+}
+
+.hover\:border-white\/25:hover,
+.hover\:border-white\/40:hover {
+  border-color: var(--color-ink-3);
+}
+
+.divide-white\/10 > :not(:last-child) {
+  border-color: var(--color-line);
+}
+
+.bg-white\/5,
+.bg-white\/10,
+.bg-black\/40 {
+  background-color: var(--color-paper-2);
+}
+
+.text-white\/70,
+.text-white\/90 {
+  color: var(--color-ink-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  .hl::before {
+    animation: none;
+    transform: rotate(-1.5deg) scaleX(1);
+  }
+
+  .js-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
   }
 }
