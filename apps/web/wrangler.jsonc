@@ -9,5 +9,13 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mathpipe-db",
+      "database_id": "56d7a3a2-fc29-4a73-8510-4b80bd821234",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": { "enabled": true }
 }

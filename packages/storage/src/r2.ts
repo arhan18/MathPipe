@@ -78,4 +78,11 @@ export class R2Storage implements ObjectStorage {
       expiresIn: expiresSeconds,
     });
   }
+
+  /** Short-lived PUT URL so the converter uploads the DOCX straight to R2. */
+  async presignedUploadUrl(key: string, contentType: string, expiresSeconds = 7200): Promise<string> {
+    return getSignedUrl(this.client, new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }), {
+      expiresIn: expiresSeconds,
+    });
+  }
 }

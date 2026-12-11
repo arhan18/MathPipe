@@ -10,6 +10,7 @@ import { countPdfPages, looksLikePdf } from "@/lib/pdf";
 import { getD1, requireD1 } from "@/lib/d1";
 import { ensureProfileD1 } from "@mathpipe/db";
 import { insertArtifact } from "@/lib/repo";
+import { dispatchConversion } from "@/lib/dispatch";
 
 export const runtime = "nodejs";
 
@@ -110,32 +111,14 @@ export async function POST(req: Request) {
   const current = q ?? (await store.get(job.id));
   logEvent(ctx, "job_created", { jobId: job.id, mode, pages: pages ?? -1 });
 
-  // Dispatch to the processor when deployed; otherwise the job waits in
-  // validating and the UI shows its resting stage honestly.
-  const webhook = process.env.MODAL_WEBHOOK_URL ?? "";
-  if (webhook) {
-    try {
-      await fetch(webhook, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(process.env.MATHPIPE_WORKER_SECRET
-            ? { "x-worker-secret": process.env.MATHPIPE_WORKER_SECRET }
-            : {}),
-        },
-        body: JSON.stringify({
-          job_id: job.id,
-          source_bucket: "mathpipe-files",
-          source_key: key,
-          mode,
-          page_range: typeof pageRange === "string" && pageRange ? pageRange : null,
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-    } catch (e) {
-      logEvent(ctx, "processor_dispatch_failed", { jobId: job.id });
-    }
-  }
+  // Start the GPU converter (Modal). Without config the job waits in queued.
+  const dispatched = await dispatchConversion({
+    jobId: job.id,
+    userId: auth.user.id,
+    sourceKey: key,
+    origin: new URL(req.url).origin,
+  });
+  if (!dispatched) logEvent(ctx, "processor_dispatch_skipped", { jobId: job.id });
   return Response.json(
     { apiVersion: API_VERSION, job: toSnapshot(current ?? job), pages },
     { status: 201 },
