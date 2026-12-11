@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "mathpipe-keepalive",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": false,
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": { "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co" },
+  "observability": { "enabled": true }
+  // secret: SUPABASE_ANON_KEY (set with: npx wrangler secret put SUPABASE_ANON_KEY)
+}

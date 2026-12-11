@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
 
-  const job = await getJobStore().get(jobId);
+  const job = await (await getJobStore()).get(jobId);
   if (!job || job.userId !== auth.user.id) {
     return apiError("NOT_FOUND", "No such job.", requestId);
   }

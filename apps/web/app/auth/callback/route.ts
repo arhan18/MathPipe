@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getD1 } from "@/lib/d1";
+import { ensureProfileD1 } from "@mathpipe/db";
 
 /** Only allow same-site relative paths as a post-login destination. */
 function safeNext(value: string | null): string {
@@ -60,12 +62,17 @@ export async function GET(request: NextRequest) {
 
   // New auth users need a profiles row before they can own jobs or a
   // subscription. The DB trigger is not applied in every environment, so
-  // bootstrap here as well (idempotent, service role).
+  // bootstrap here as well (idempotent).
   if (data.user) {
-    const { isDbConfigured, createServiceClient, ensureProfile } = await import("@mathpipe/db");
-    if (isDbConfigured()) {
+    const db = await getD1();
+    if (db) {
       try {
-        await ensureProfile(createServiceClient(), data.user.id, data.user.email?.split("@")[0] ?? null);
+        await ensureProfileD1(
+          db,
+          data.user.id,
+          data.user.email ?? null,
+          data.user.email?.split("@")[0] ?? null,
+        );
       } catch (err) {
         console.error("profile_bootstrap_failed", { userId: data.user.id, message: (err as Error).message });
       }

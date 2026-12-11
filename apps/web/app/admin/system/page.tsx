@@ -1,4 +1,5 @@
-import { isDbConfigured, createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { adminErrorCounts, adminJobsInStates, adminRecentJobs } from "@/lib/repo";
 import { AdminShell } from "../gate";
 
 export const metadata = { title: "Admin · System" };
@@ -9,21 +10,19 @@ interface Stat { label: string; value: string; }
 export default async function AdminSystemPage() {
   const stats: Stat[] = [];
   const concerns: Array<{ job: string; state: string; updated: string; age: string }> = [];
-  if (isDbConfigured()) {
-    const db = createServiceClient();
+  if ((await getD1()) !== null) {
     const [jobs, stalled, errs] = await Promise.all([
-      db.from("conversion_jobs").select("id,state,updated_at").order("updated_at", { ascending: false }).limit(50),
-      db.from("conversion_jobs").select("id,state,updated_at,error_code").in("state", ["analyzing", "processing", "reconstructing", "finalizing"]).limit(20),
-      db.from("conversion_jobs").select("error_code,count").gte("updated_at", new Date(Date.now() - 86_400_000).toISOString()).order("count", { ascending: false }).limit(10),
+      adminRecentJobs(50),
+      adminJobsInStates(["analyzing", "processing", "reconstructing", "finalizing"], 20),
+      adminErrorCounts(new Date(Date.now() - 86_400_000).toISOString(), 10),
     ]);
-    stats.push({ label: "Queue depth", value: String((jobs.data ?? []).length) });
-    stats.push({ label: "Last job updated", value: (jobs.data?.[0]?.updated_at as string)?.slice(0, 16) ?? "—" });
-    for (const j of (stalled.data ?? []) as Array<{ id: string; state: string; updated_at: string; error_code: string | null }>) {
+    stats.push({ label: "Queue depth", value: String(jobs.length) });
+    stats.push({ label: "Last job updated", value: jobs[0]?.updated_at?.slice(0, 16) ?? "—" });
+    for (const j of stalled) {
       const ageMin = Math.max(0, Math.round((Date.now() - Date.parse(j.updated_at)) / 60_000));
       concerns.push({ job: j.id.slice(0, 8), state: j.state, updated: j.updated_at, age: `~${ageMin}m` });
     }
-    const errData = (errs.data ?? []) as Array<{ error_code: string | null; count: number }>;
-    stats.push({ label: "Errors (24h)", value: errData.map((r) => `${r.error_code ?? "n/a"}:${r.count}`).join(", ") || "none" });
+    stats.push({ label: "Errors (24h)", value: errs.map((r) => `${r.error_code ?? "n/a"}:${r.count}`).join(", ") || "none" });
   }
 
   return (

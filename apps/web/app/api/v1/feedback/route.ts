@@ -1,10 +1,12 @@
 import { API_VERSION, newRequestId } from "@mathpipe/shared";
+import { ensureProfileD1 } from "@mathpipe/db";
 import { getJobStore, requireUser, checkLimit, apiError } from "@/lib/api";
-import { createServiceClient, ensureProfile } from "@mathpipe/db";
+import { requireD1 } from "@/lib/d1";
+import { insertFeedback } from "@/lib/repo";
 
 export const runtime = "nodejs";
 
-/** POST /api/v1/feedback — { jobId, rating: boolean, comment? }. */
+/** POST /api/v1/feedback — { jobId, rating: boolean, category?, comment? }. */
 export async function POST(req: Request) {
   const requestId = newRequestId();
   const limited = checkLimit(req, "feedback");
@@ -13,7 +15,7 @@ export async function POST(req: Request) {
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
 
-  let body: { jobId?: unknown; rating?: unknown; comment?: unknown };
+  let body: { jobId?: unknown; rating?: unknown; category?: unknown; comment?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -22,18 +24,26 @@ export async function POST(req: Request) {
   if (typeof body.jobId !== "string" || typeof body.rating !== "boolean") {
     return apiError("INVALID_INPUT", "Fields required: jobId (string), rating (boolean).", requestId);
   }
+  const category = typeof body.category === "string" ? body.category : null;
   const comment = typeof body.comment === "string" ? body.comment.slice(0, 2000) : null;
 
-  const job = await getJobStore().get(body.jobId);
+  const job = await (await getJobStore()).get(body.jobId);
   if (!job || job.userId !== auth.user.id) {
     return apiError("NOT_FOUND", "Job not found.", requestId, undefined, 404);
   }
 
-  const db = createServiceClient();
-  await ensureProfile(db, auth.user.id);
-  const { error } = await db.from("feedback").insert({
-    user_id: auth.user.id, job_id: job.id, rating: body.rating, comment,
-  });
-  if (error) return apiError("INTERNAL", "Could not save feedback. Please retry.", requestId);
+  try {
+    await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
+    await insertFeedback({
+      userId: auth.user.id,
+      jobId: job.id,
+      rating: body.rating,
+      category,
+      comment,
+    });
+  } catch {
+    return apiError("INTERNAL", "Could not save feedback. Please retry.", requestId);
+  }
+
   return Response.json({ apiVersion: API_VERSION, ok: true }, { status: 201 });
 }

@@ -19,6 +19,7 @@ import {
   type JobState,
   type JobStore,
 } from "@mathpipe/jobs";
+export { D1JobStore, ensureProfileD1, nowIso, type D1Like, type D1Statement } from "./d1.js";
 
 export function supabaseUrl(): string | undefined {
   return process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;

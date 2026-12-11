@@ -1,4 +1,5 @@
-import { isDbConfigured, createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { adminFeedback, adminProfiles } from "@/lib/repo";
 import { AdminShell } from "../gate";
 
 export const metadata = { title: "Admin · Feedback" };
@@ -6,17 +7,20 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminFeedbackPage() {
   let rows = [] as Array<{ id: string; user: string; job: string | null; rating: string; category: string | null; comment: string | null; created: string }>;
-  const dbReady = isDbConfigured();
+  const dbReady = (await getD1()) !== null;
   if (dbReady) {
-    const db = createServiceClient();
-    const { data } = await db.from("feedback").select("id,user_id,job_id,rating,category,comment,created_at").order("created_at", { ascending: false }).limit(100);
-    const profiles = (await db.from("profiles").select("id,email").limit(500)).data ?? [];
-    const emailByProfile = new Map((profiles as Array<{ id: string; email: string | null }>).filter((p) => p.email).map((p) => [p.id, p.email as string]));
-    rows = (data ?? []).map((r: any) => ({
+    const [data, profiles] = await Promise.all([
+      adminFeedback(100),
+      adminProfiles(500),
+    ]);
+    const emailByProfile = new Map(
+      profiles.filter((p) => p.email).map((p) => [p.id, p.email as string])
+    );
+    rows = data.map((r) => ({
       id: r.id,
       user: emailByProfile.get(r.user_id) ?? r.user_id.slice(0, 8),
       job: r.job_id ? r.job_id.slice(0, 8) : null,
-      rating: r.rating === true ? "up" : r.rating === false ? "down" : "none",
+      rating: r.rating !== null ? (r.rating ? "up" : "down") : "none",
       category: r.category ?? null,
       comment: r.comment ?? null,
       created: r.created_at,

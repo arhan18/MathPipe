@@ -2,6 +2,15 @@ import { verifySignature, transitionForEvent, type PlanId } from "@mathpipe/bill
 import { API_VERSION, newRequestId } from "@mathpipe/shared";
 import { startRequest, logEvent } from "@mathpipe/observability";
 import { apiError } from "@/lib/api";
+import { getD1 } from "@/lib/d1";
+import {
+  activeSubscription,
+  billingEventSeen,
+  insertAdminEvent,
+  insertBillingEvent,
+  insertSubscription,
+  updateSubscription,
+} from "@/lib/repo";
 
 export const runtime = "nodejs";
 
@@ -49,17 +58,15 @@ export async function POST(req: Request) {
     return apiError("INVALID_INPUT", "Webhook event is missing id or type.", requestId);
   }
 
-  // Persist + apply via Supabase service client (Phase 3-live). Until the
-  // database is connected, acknowledge receipt without state changes so Dodo
-  // stops retrying, and record the gap for reconciliation.
-  const { isDbConfigured, createServiceClient } = await import("@mathpipe/db");
-  if (!isDbConfigured()) {
+  // Persist + apply via D1. Until the database is connected, acknowledge
+  // receipt without state changes so Dodo stops retrying, and record the gap
+  // for reconciliation.
+  if ((await getD1()) === null) {
     logEvent(ctx, "webhook_parked", { eventId, eventType });
     return Response.json({ apiVersion: API_VERSION, received: true, parked: true });
   }
 
-  const db = createServiceClient();
-  const { data: seen } = await db.from("billing_events").select("id").eq("event_id", eventId).maybeSingle();
+  const seen = await billingEventSeen(eventId);
   if (seen) {
     logEvent(ctx, "webhook_duplicate", { eventId });
     return Response.json({ apiVersion: API_VERSION, received: true, duplicate: true });
@@ -69,15 +76,17 @@ export async function POST(req: Request) {
   const transition = transitionForEvent(eventType, planHint);
   const userId = (event.data?.user_id ?? event.data?.customer_id) as string | undefined;
 
-  const { error: persistError } = await db.from("billing_events").insert({
-    event_id: eventId,
-    type: eventType,
-    user_id: userId ?? null,
-    payload: event,
-  });
-  if (persistError) {
+  try {
+    await insertBillingEvent({
+      provider: "kelviq",
+      eventId,
+      type: eventType,
+      userId: userId ?? null,
+      payload: event,
+    });
+  } catch {
     // Unique violation under racing duplicates → safe acknowledge.
-    if (persistError.code === "23505") {
+    if (await billingEventSeen(eventId)) {
       return Response.json({ apiVersion: API_VERSION, received: true, duplicate: true });
     }
     logEvent(ctx, "webhook_persist_failed", { eventId });
@@ -85,21 +94,16 @@ export async function POST(req: Request) {
   }
 
   if (!transition.noop && userId) {
-    const { data: sub } = await db
-      .from("subscriptions")
-      .select("id,status,plan_id")
-      .eq("user_id", userId)
-      .eq("status", "active")
-      .maybeSingle();
+    const sub = await activeSubscription(userId);
     // Stale-transition guard: only move forward from a known active row.
-    if (sub && (transition.status !== "active" || (sub.plan_id as string) !== transition.plan)) {
-      const patch: Record<string, string> = { status: transition.status };
+    if (sub && (transition.status !== "active" || sub.plan_id !== transition.plan)) {
+      const patch: { status: string; plan_id?: string } = { status: transition.status };
       if (transition.status === "active") patch.plan_id = transition.plan;
-      await db.from("subscriptions").update(patch).eq("id", sub.id);
+      await updateSubscription(sub.id, patch);
     } else if (!sub && transition.status === "active") {
-      await db.from("subscriptions").insert({ user_id: userId, plan_id: transition.plan, status: "active" });
+      await insertSubscription(userId, transition.plan);
     }
-    await db.from("admin_events").insert({
+    await insertAdminEvent({
       actor: "billing-webhook",
       action: `entitlement:${eventType}`,
       target: userId,

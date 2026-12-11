@@ -1,4 +1,5 @@
-import { createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { activePlanId, planById, usageEventsSince } from "@/lib/repo";
 import { deriveBalance, authorizeConversion, authorizeFileSize, type PlanQuotas } from "@mathpipe/usage";
 
 /**
@@ -10,16 +11,12 @@ export async function resolveQuotas(userId: string): Promise<{ quotas: PlanQuota
     planId: "free", conversionPages: 10, verifiedPages: 0,
     maxFileMb: 25, maxPagesPerJob: 25, maxConcurrentJobs: 1,
   };
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL === undefined && process.env.SUPABASE_URL === undefined) {
+  if (!(await getD1())) {
     return { quotas: fallback, usedConversion: 0, usedVerified: 0 };
   }
   try {
-    const db = createServiceClient();
-    const { data: sub } = await db
-      .from("subscriptions").select("plan_id").eq("user_id", userId).eq("status", "active")
-      .maybeSingle();
-    const planId = (sub?.plan_id as string) ?? "free";
-    const { data: plan } = await db.from("plans").select("*").eq("id", planId).maybeSingle();
+    const planId = await activePlanId(userId);
+    const plan = await planById(planId);
     const quotas: PlanQuotas = plan
       ? {
           planId, conversionPages: plan.conversion_pages, verifiedPages: plan.verified_pages,
@@ -28,9 +25,8 @@ export async function resolveQuotas(userId: string): Promise<{ quotas: PlanQuota
         }
       : fallback;
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-    const { data: events } = await db
-      .from("usage_events").select("kind,quantity").eq("user_id", userId).gte("created_at", since);
-    const balance = deriveBalance(quotas, (events ?? []) as Array<{ kind: never; quantity: number }>);
+    const events = await usageEventsSince(userId, since);
+    const balance = deriveBalance(quotas, events as Array<{ kind: never; quantity: number }>);
     return { quotas, usedConversion: balance.conversionUsed, usedVerified: balance.verifiedUsed };
   } catch {
     return { quotas: fallback, usedConversion: 0, usedVerified: 0 };

@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/server-auth";
 import { resolveQuotas } from "@/lib/quotas";
+import { listJobsForUser } from "@/lib/repo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -37,18 +38,14 @@ interface JobRow {
 }
 
 export default async function DashboardPage() {
-  const { supabase, user } = await requireUser("/dashboard");
+  const { user } = await requireUser("/dashboard");
 
   const [quota, jobsResult] = await Promise.all([
     resolveQuotas(user.id).catch(() => null),
-    supabase
-      .from("conversion_jobs")
-      .select("id,state,created_at")
-      .order("created_at", { ascending: false })
-      .limit(3),
+    listJobsForUser(user.id, 3).catch(() => []),
   ]);
 
-  const jobs = (jobsResult.data ?? []) as JobRow[];
+  const jobs = jobsResult as JobRow[];
   const planId = quota?.quotas.planId ?? "free";
   const conversionLimit = quota?.quotas.conversionPages ?? 0;
   const verifiedLimit = quota?.quotas.verifiedPages ?? 0;

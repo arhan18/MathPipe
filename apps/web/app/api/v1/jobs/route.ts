@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!validated.ok) return apiError(validated.code, validated.message, requestId);
 
   const ctx = startRequest(requestId, { userId: auth.user.id });
-  const { job, replayed } = await getJobStore().create(validated.value);
+  const { job, replayed } = await (await getJobStore()).create(validated.value);
   logEvent(ctx, replayed ? "job_replayed" : "job_created", { jobId: job.id, mode: job.mode });
   return Response.json({ apiVersion: API_VERSION, job: toSnapshot(job) }, { status: replayed ? 200 : 201 });
 }

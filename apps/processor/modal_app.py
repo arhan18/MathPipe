@@ -42,7 +42,7 @@ image = (
     .env({"MATHPIPE_OCR_BACKEND": "transformers", "HF_HUB_ENABLE_HF_TRANSFER": "0"})
     .run_function(_download_model)
     .add_local_dir("src", remote_path="/root/src")
-    .add_local_dir("../../packages/document-model/schemas", remote_path="/root/packages/document-model/schemas")
+    .add_local_dir("../../packages/document-model/schemas", remote_path="/packages/document-model/schemas")
 )
 
 app = modal.App(APP_NAME, image=image)

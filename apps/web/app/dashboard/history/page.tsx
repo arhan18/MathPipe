@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { listJobsForUser } from "@/lib/repo";
 import { DownloadButton } from "./download-button";
 
 export const metadata = { title: "History" };
@@ -42,13 +43,7 @@ export default async function HistoryPage() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login?next=/dashboard/history");
 
-  const { data: jobs } = await supabase
-    .from("conversion_jobs")
-    .select("id,state,mode,warning_count,error_code,created_at")
-    .order("created_at", { ascending: false })
-    .limit(50);
-
-  const rows = (jobs ?? []) as JobRow[];
+  const rows = (await listJobsForUser(data.user.id, 50).catch(() => [])) as JobRow[];
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
       <h1 className="font-display text-4xl">History</h1>

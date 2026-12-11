@@ -7,7 +7,9 @@ import { getObjectStorage } from "@/lib/storage";
 import { storageKey } from "@mathpipe/storage";
 import { resolveQuotas, authorizeConversion, authorizeFileSize } from "@/lib/quotas";
 import { countPdfPages, looksLikePdf } from "@/lib/pdf";
-import { createServiceClient, ensureProfile } from "@mathpipe/db";
+import { getD1, requireD1 } from "@/lib/d1";
+import { ensureProfileD1 } from "@mathpipe/db";
+import { insertArtifact } from "@/lib/repo";
 
 export const runtime = "nodejs";
 
@@ -74,11 +76,14 @@ export async function POST(req: Request) {
     return apiError("INTERNAL", "Could not store the upload. Please retry.", requestId);
   }
 
-  const store = getJobStore();
+  const store = await getJobStore();
+  const d1Configured = (await getD1()) !== null;
   // Profile bootstrap: signups create auth.users rows but no profiles row
   // (trigger migration 2026100605 covers future envs); without this the
   // conversion_jobs FK rejects the insert for every first-time user.
-  await ensureProfile(createServiceClient(), auth.user.id);
+  if (d1Configured) {
+    await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
+  }
   const { job } = await store.create({
     id: jobId,
     userId: auth.user.id,
@@ -87,6 +92,16 @@ export async function POST(req: Request) {
     pageRange: typeof pageRange === "string" && pageRange ? pageRange : null,
     idempotencyKey: typeof idempotencyKey === "string" && idempotencyKey ? idempotencyKey : randomUUID(),
   });
+  if (d1Configured) {
+    await insertArtifact({
+      jobId: job.id,
+      userId: auth.user.id,
+      kind: "source",
+      storageKey: key,
+      contentType: "application/pdf",
+      sizeBytes: bytes.length,
+    });
+  }
   // Record the artifact + walk the legal entry chain (uploaded → validating
   // → queued). The processor takes the job up from queued (→ analyzing).
   const v = await store.transition(job.id, "validating");

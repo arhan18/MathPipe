@@ -1,32 +1,50 @@
-import { isDbConfigured, createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { adminJobStates, adminProfiles } from "@/lib/repo";
 import { AdminShell } from "../gate";
 
 export const metadata = { title: "Admin · Usage" };
 export const dynamic = "force-dynamic";
 
-interface UsageRow { id: string; email: string | null; jobs_total: number; jobs_failed: number; }
+interface UsageRow {
+  id: string;
+  email: string | null;
+  jobs_total: number;
+  jobs_failed: number;
+}
 
 export default async function AdminUsagePage() {
   const rows: UsageRow[] = [];
   const states: Array<{ state: string; count: number }> = [];
-  if (isDbConfigured()) {
-    const db = createServiceClient();
-    const { data: jobs } = await db.from("conversion_jobs").select("id,state,user_id").order("created_at", { ascending: false }).limit(5000);
+  const dbConfigured = (await getD1()) !== null;
+
+  if (dbConfigured) {
+    const [jobs, profiles] = await Promise.all([
+      adminJobStates(),
+      adminProfiles(500),
+    ]);
+
     const byUser = new Map<string, { total: number; failed: number }>();
-    for (const j of (jobs ?? []) as Array<{ state: string; user_id: string }>) {
+    for (const j of jobs) {
       const acc = byUser.get(j.user_id) ?? { total: 0, failed: 0 };
       acc.total += 1;
       if (j.state === "failed") acc.failed += 1;
       byUser.set(j.user_id, acc);
     }
-    const { data: profiles } = await db.from("profiles").select("id,display_name");
-    const nameByProfile = new Map((profiles ?? []).map((p: any) => [p.id, p.display_name as string | null]));
+
+    const nameByProfile = new Map(profiles.map((p) => [p.id, p.display_name]));
     for (const [uid, acc] of [...byUser].sort((a, b) => b[1].total - a[1].total).slice(0, 20)) {
-      rows.push({ id: uid, email: (nameByProfile.get(uid) as string | null) ?? null, jobs_total: acc.total, jobs_failed: acc.failed });
+      rows.push({
+        id: uid,
+        email: nameByProfile.get(uid) ?? null,
+        jobs_total: acc.total,
+        jobs_failed: acc.failed,
+      });
     }
-    const { data: allJobs } = await db.from("conversion_jobs").select("state");
+
     const counts = new Map<string, number>();
-    for (const j of (allJobs ?? []) as Array<{ state: string }>) counts.set(j.state, (counts.get(j.state) ?? 0) + 1);
+    for (const j of jobs) {
+      counts.set(j.state, (counts.get(j.state) ?? 0) + 1);
+    }
     states.push(...[...counts.entries()].map(([state, count]) => ({ state, count })));
   }
 
@@ -48,7 +66,7 @@ export default async function AdminUsagePage() {
                   <td className="px-4 py-3 text-right">{r.jobs_failed}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td className="px-4 py-6 text-neutral-500" colSpan={3}>{isDbConfigured() ? "No jobs yet" : "Database not connected."}</td></tr>}
+              {rows.length === 0 && <tr><td className="px-4 py-6 text-neutral-500" colSpan={3}>{dbConfigured ? "No jobs yet" : "Database not connected."}</td></tr>}
             </tbody>
           </table>
         </div>

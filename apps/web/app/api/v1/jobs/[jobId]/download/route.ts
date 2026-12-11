@@ -1,8 +1,8 @@
-import { newRequestId } from "@mathpipe/shared";
+import { newRequestId, API_VERSION } from "@mathpipe/shared";
 import { getJobStore, requireUser, checkLimit, apiError } from "@/lib/api";
 import { getObjectStorage } from "@/lib/storage";
-import { API_VERSION } from "@mathpipe/shared";
-import { createServiceClient, isDbConfigured } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { latestOutputKey } from "@/lib/repo";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
 
-  const job = await getJobStore().get(jobId);
+  const job = await (await getJobStore()).get(jobId);
   if (!job || job.userId !== auth.user.id) {
     return apiError("NOT_FOUND", "No such job.", requestId);
   }
@@ -26,18 +26,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
 
   // Newest output artifact wins.
   let key: string | null = null;
-  if (isDbConfigured()) {
-    const db = createServiceClient();
-    const { data } = await db
-      .from("conversion_artifacts")
-      .select("storage_key")
-      .eq("job_id", jobId)
-      .eq("kind", "output")
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    key = (data?.storage_key as string) ?? null;
+  if ((await getD1()) !== null) {
+    key = await latestOutputKey(jobId, auth.user.id);
   }
   if (!key) {
     return apiError("NOT_FOUND", "No finished document for this job yet.", requestId);

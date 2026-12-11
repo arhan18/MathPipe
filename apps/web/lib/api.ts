@@ -2,9 +2,10 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import { InMemoryJobStore, type JobStore } from "@mathpipe/jobs";
-import { isDbConfigured, SupabaseJobStore } from "@mathpipe/db";
+import { D1JobStore } from "@mathpipe/db";
 import { TokenBucketLimiter, errorBody, newRequestId, statusFor, type AccountTier, type RouteGroup } from "@mathpipe/shared";
 import { startRequest, logEvent } from "@mathpipe/observability";
+import { getD1 } from "@/lib/d1";
 
 /**
  * Shared API plumbing (§21.1, §43.1, §51.1).
@@ -13,18 +14,19 @@ import { startRequest, logEvent } from "@mathpipe/observability";
  * protected route answers 503 AUTH_NOT_CONFIGURED until env is present.
  * The session check below is the real implementation — it activates the
  * moment NEXT_PUBLIC_SUPABASE_URL + ANON_KEY are configured (Phase 3).
- * The in-memory JobStore is replaced by the Supabase implementation in
- * Phase 3; the JobStore interface (and all route logic) stays identical.
+ * The in-memory JobStore is replaced by the D1 implementation when configured;
+ * the JobStore interface (and all route logic) stays identical.
  */
 
 const memoryStore = new InMemoryJobStore();
-let supabaseStore: JobStore | null = null;
+let d1Store: JobStore | null = null;
 
-/** Supabase store when configured (Phase 3 live); in-memory scaffold otherwise. */
-export function getJobStore(): JobStore {
-  if (isDbConfigured()) {
-    supabaseStore ??= new SupabaseJobStore();
-    return supabaseStore;
+/** D1 store when configured; in-memory scaffold otherwise. */
+export async function getJobStore(): Promise<JobStore> {
+  const db = await getD1();
+  if (db) {
+    d1Store ??= new D1JobStore(db);
+    return d1Store;
   }
   return memoryStore;
 }

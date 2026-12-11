@@ -1,4 +1,5 @@
-import { isDbConfigured, createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { adminRecentJobs } from "@/lib/repo";
 import type { JobState } from "@mathpipe/jobs";
 import { AdminShell } from "../gate";
 import { RequeueButton } from "@/components/admin/RequeueButton";
@@ -11,21 +12,16 @@ interface JobRow { id: string; state: string; mode: string; updated: string; err
 export default async function AdminJobsPage() {
   let rows: JobRow[] = [];
   let live = false;
-  if (isDbConfigured()) {
+  if ((await getD1()) !== null) {
     live = true;
-    const db = createServiceClient();
-    const { data } = await db
-      .from("conversion_jobs")
-      .select("id,state,mode,updated_at,error_code,warning_count")
-      .order("updated_at", { ascending: false })
-      .limit(50);
-    rows = (data ?? []).map((r) => ({
-      id: r.id as string,
+    const data = await adminRecentJobs(50);
+    rows = data.map((r) => ({
+      id: r.id,
       state: r.state as JobState,
-      mode: r.mode as string,
-      updated: r.updated_at as string,
-      error_code: (r.error_code as string) ?? null,
-      warning_count: (r.warning_count as number) ?? 0,
+      mode: r.mode,
+      updated: r.updated_at,
+      error_code: r.error_code ?? null,
+      warning_count: r.warning_count ?? 0,
     }));
   }
 

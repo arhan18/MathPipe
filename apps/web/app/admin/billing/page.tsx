@@ -1,20 +1,39 @@
-import { isDbConfigured, createServiceClient } from "@mathpipe/db";
+import { getD1 } from "@/lib/d1";
+import { adminProfiles, adminSubscriptions } from "@/lib/repo";
 import { AdminShell } from "../gate";
 
 export const metadata = { title: "Admin · Billing" };
 export const dynamic = "force-dynamic";
 
-interface BillingRow { id: string; plan_id: string; status: string; period_end: string | null; emails: string[]; dodo_subscription_id: string | null; }
+interface BillingRow {
+  id: string;
+  plan_id: string;
+  status: string;
+  period_end: string | null;
+  emails: string[];
+  provider_subscription_id: string | null;
+}
 
 export default async function AdminBillingPage() {
+  const dbConfigured = (await getD1()) !== null;
   const rows: BillingRow[] = [];
-  if (isDbConfigured()) {
-    const db = createServiceClient();
-    const { data } = await db.from("subscriptions").select("id,plan_id,status,current_period_end,dodo_customer_id,dodo_subscription_id,user_id").order("created_at", { ascending: false }).limit(50);
-    const profiles = (await db.from("profiles").select("id,email").limit(500)).data ?? [];
-    const emailByProfile = new Map((profiles as Array<{ id: string; email: string | null }>).filter((p) => p.email).map((p) => [p.id, p.email as string]));
-    for (const s of (data ?? []) as Array<{ id: string; plan_id: string; status: string; current_period_end: string | null; user_id: string; dodo_customer_id: string | null; dodo_subscription_id: string | null }>) {
-      rows.push({ id: s.id, plan_id: s.plan_id, status: s.status, period_end: s.current_period_end, emails: [emailByProfile.get(s.user_id) ?? s.user_id.slice(0, 8)], dodo_subscription_id: s.dodo_subscription_id ?? null });
+  if (dbConfigured) {
+    const [subs, profiles] = await Promise.all([
+      adminSubscriptions(50),
+      adminProfiles(500),
+    ]);
+    const emailByProfile = new Map(
+      profiles.filter((p) => p.email).map((p) => [p.id, p.email as string]),
+    );
+    for (const s of subs) {
+      rows.push({
+        id: s.id,
+        plan_id: s.plan_id,
+        status: s.status,
+        period_end: s.current_period_end,
+        emails: [emailByProfile.get(s.user_id) ?? s.user_id.slice(0, 8)],
+        provider_subscription_id: s.provider_subscription_id ?? null,
+      });
     }
   }
 
@@ -34,10 +53,11 @@ export default async function AdminBillingPage() {
                   <td className="px-4 py-3 font-medium">{r.emails[0]}</td>
                   <td className="px-4 py-3">{r.plan_id}</td>
                   <td className="px-4 py-3">{r.status}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{r.dodo_subscription_id ?? "—"}</td><td className="px-4 py-3">{r.period_end ? new Date(r.period_end).toLocaleDateString() : "—"}</td>
+                  <td className="px-4 py-3 font-mono text-xs">{r.provider_subscription_id ?? "—"}</td>
+                  <td className="px-4 py-3">{r.period_end ? new Date(r.period_end).toLocaleDateString() : "—"}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td className="px-4 py-6 text-neutral-500" colSpan={5}>{isDbConfigured() ? "No subscriptions yet" : "Database not connected."}</td></tr>}
+              {rows.length === 0 && <tr><td className="px-4 py-6 text-neutral-500" colSpan={5}>{dbConfigured ? "No subscriptions yet" : "Database not connected."}</td></tr>}
             </tbody>
           </table>
         </div>
