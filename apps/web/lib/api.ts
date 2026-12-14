@@ -8,14 +8,12 @@ import { startRequest, logEvent } from "@mathpipe/observability";
 import { getD1 } from "@/lib/d1";
 
 const memoryStore = new InMemoryJobStore();
-let d1Store: JobStore | null = null;
 
 /** D1 store when configured; in-memory scaffold otherwise. */
 export async function getJobStore(): Promise<JobStore> {
   const db = await getD1();
   if (db) {
-    d1Store ??= new D1JobStore(db);
-    return d1Store;
+    return new D1JobStore(db);
   }
   return memoryStore;
 }

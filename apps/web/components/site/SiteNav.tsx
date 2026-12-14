@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/site/Logo";
 import { supabaseBrowser } from "@/lib/supabase-client";
@@ -16,6 +16,7 @@ const NAV_LINKS = [
 
 export function SiteNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -32,7 +33,14 @@ export function SiteNav() {
       .then(({ data }) => {
         if (active && data.session) setSignedIn(true);
       });
-    return () => {};
+    const { data: { subscription } } = supabaseBrowser().auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      setSignedIn(Boolean(session));
+      if (event === "PASSWORD_RECOVERY") router.push("/reset-password");
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {

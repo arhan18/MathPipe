@@ -20,6 +20,15 @@ const instrumentSerif = Instrument_Serif({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
+  title: "MathPipe — Convert math PDFs to editable Word",
+  description: "MathPipe — Convert math PDFs to editable Word",
+  openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "MathPipe — Convert math PDFs to editable Word" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/og-image.png"],
+  },
 };
 
 export const viewport = { themeColor: "#74BCFF" };

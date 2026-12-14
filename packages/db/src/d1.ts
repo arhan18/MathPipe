@@ -60,7 +60,7 @@ function toJob(row: JobRow): ConversionJob {
 
 export async function ensureProfileD1(db: D1Like, userId: string, email?: string | null, displayName?: string | null): Promise<void> {
   const now = nowIso();
-  await db.prepare("INSERT OR IGNORE INTO profiles (id, email, display_name, created_at) VALUES (?, ?, ?, ?)").bind(userId, email, displayName, now).run();
+  await db.prepare("INSERT OR IGNORE INTO profiles (id, email, display_name, created_at) VALUES (?, ?, ?, ?)").bind(userId, email ?? null, displayName ?? null, now).run();
   if (email) {
     await db.prepare("UPDATE profiles SET email = ? WHERE id = ? AND (email IS NULL OR email != ?)").bind(email, userId, email).run();
   }
