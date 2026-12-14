@@ -41,6 +41,7 @@ export function tiersForCountry(country: string): PricingTier[] {
   return [
     {
       name: "Free",
+      planId: "free",
       price: 0,
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
@@ -54,6 +55,7 @@ export function tiersForCountry(country: string): PricingTier[] {
     },
     {
       name: "Single PDF Pack",
+      planId: "single",
       price: prices.single,
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
@@ -63,10 +65,11 @@ export function tiersForCountry(country: string): PricingTier[] {
         { name: "No subscription", included: true },
         { name: "Native OMML + tables + figures", included: true },
       ],
-      cta: { text: "Buy Single Pack", href: "/signup" },
+      cta: { text: "Buy Single Pack" },
     },
     {
       name: "Pro",
+      planId: "pro",
       price: prices.pro,
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
@@ -77,10 +80,11 @@ export function tiersForCountry(country: string): PricingTier[] {
         { name: "100 AI verification credits / month", included: true },
         { name: "Priority processing & history", included: true },
       ],
-      cta: { text: "Go Pro", href: "/signup" },
+      cta: { text: "Go Pro" },
     },
     {
       name: "Power",
+      planId: "power",
       price: prices.power,
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
@@ -90,7 +94,7 @@ export function tiersForCountry(country: string): PricingTier[] {
         { name: "300 AI verification credits / month", included: true },
         { name: "Batch conversion", included: true },
       ],
-      cta: { text: "Go Power", href: "/signup" },
+      cta: { text: "Go Power" },
     },
   ];
 }

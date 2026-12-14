@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { supabaseBrowser } from "@/lib/supabase-client";
 
 export interface PricingFeature {
   name: string;
@@ -23,6 +27,7 @@ export interface PricingTier {
     href?: string;
     onClick?: () => void;
   };
+  planId?: "free" | "single" | "pro" | "power";
 }
 
 export interface PricingCardsProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -57,6 +62,43 @@ export function PricingCards({
   className,
   ...props
 }: PricingCardsProps) {
+  const router = useRouter();
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  async function handleBuy(planId: string) {
+    setBusyPlan(planId);
+    setCheckoutError(null);
+    try {
+      const { data } = await supabaseBrowser().auth.getSession();
+      if (!data.session) {
+        router.push(`/login?next=${encodeURIComponent(`/pricing?checkout=${planId}`)}`);
+        return;
+      }
+
+      const res = await fetch("/api/v1/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planId }),
+      });
+
+      if (res.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(`/pricing?checkout=${planId}`)}`);
+        return;
+      }
+
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.checkoutUrl) {
+        window.location.href = body.checkoutUrl;
+        return;
+      }
+
+      setCheckoutError(body?.error?.message ?? "Could not start checkout. Please try again.");
+    } finally {
+      setBusyPlan(null);
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -66,6 +108,14 @@ export function PricingCards({
       )}
       {...props}
     >
+      {checkoutError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+        >
+          {checkoutError}
+        </p>
+      )}
       <div
         className={cn(
           "grid grid-cols-1 divide-y divide-[#E5E7EB] md:grid-cols-2 md:divide-x md:divide-y-0",
@@ -118,7 +168,21 @@ export function PricingCards({
                   </span>
                 ) : null}
 
-                {tier.cta ? (
+                {tier.planId && tier.planId !== "free" ? (
+                  <Button
+                    type="button"
+                    onClick={() => void handleBuy(tier.planId!)}
+                    disabled={busyPlan === tier.planId}
+                    className={cn(
+                      "w-full rounded-full py-2.5 text-sm font-semibold",
+                      tier.highlight
+                        ? "bg-[#111827] text-white hover:bg-[#1F2937]"
+                        : "border border-[#E5E7EB] bg-white text-[#111827] shadow-xs hover:bg-[#F9FAFB]"
+                    )}
+                  >
+                    {busyPlan === tier.planId ? "Opening checkout…" : (tier.cta?.text ?? "Continue")}
+                  </Button>
+                ) : tier.cta ? (
                   tier.cta.href ? (
                     <a
                       href={tier.cta.href}

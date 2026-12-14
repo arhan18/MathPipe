@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabaseBrowser } from "@/lib/supabase-client";
 
@@ -18,6 +18,18 @@ function LoginForm() {
 
   const safeNext =
     next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+
+  useEffect(() => {
+    supabaseBrowser()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (data.session) {
+          router.replace(safeNext);
+          router.refresh();
+        }
+      })
+      .catch(() => {});
+  }, [router, safeNext]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
