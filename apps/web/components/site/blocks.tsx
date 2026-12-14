@@ -1,86 +1,76 @@
-import type * as React from "react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 
-export function Section(p: {
-  id?: string;
+export function Section({
+  children,
+  band = false,
+}: {
+  children: ReactNode;
   band?: boolean;
-  narrow?: boolean;
-  className?: string;
-  reveal?: boolean;
-  children: React.ReactNode;
-}): React.JSX.Element {
+}) {
   return (
-    <section
-      id={p.id}
-      data-reveal={p.reveal ? "" : undefined}
-      className={cn("py-16 lg:py-24", p.band && "bg-paper-2", p.className)}
-    >
-      <div
-        className={cn(
-          "mx-auto px-6 lg:px-12",
-          p.narrow ? "max-w-[720px]" : "max-w-[1160px]"
-        )}
-      >
-        {p.children}
-      </div>
+    <section className={`py-16 lg:py-24 ${band ? "bg-[#F5F7FA]" : ""}`.trim()}>
+      {children}
     </section>
   );
 }
 
-export function StatCard(p: {
-  label: string;
-  value: string;
-  sample?: boolean;
-}): React.JSX.Element {
+export function StatCard({
+  value,
+  label,
+}: {
+  value: ReactNode;
+  label: ReactNode;
+}) {
   return (
-    <div className="rounded-[14px] border border-line bg-card px-5 py-4 text-center shadow-card">
-      <p className="text-sm font-medium text-ink-3">
-        {p.label}
-        {p.sample ? <span> · Sample</span> : null}
-      </p>
-      <p className="mt-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-forest">
-        {p.value}
-      </p>
+    <div className="rounded-2xl border border-[#E5E7EB] bg-white px-5 py-4 text-center shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+      <div className="text-[#2663EB]">{value}</div>
+      <div className="text-sm text-[#4B5563]">{label}</div>
     </div>
   );
 }
 
-export function FeatureCard(p: {
-  title: string;
-  body: string;
-  icon: React.ReactNode;
-}): React.JSX.Element {
+export function FeatureCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  description: ReactNode;
+}) {
   return (
-    <article className="rounded-[14px] border border-line bg-card p-6 shadow-card">
-      <span
-        aria-hidden="true"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-paper-2 text-forest"
-      >
-        {p.icon}
+    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+      <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2663EB]">
+        {icon}
       </span>
-      <h3 className="mt-4 font-display text-[1.375rem] font-bold leading-tight tracking-[-0.01em]">
-        {p.title}
-      </h3>
-      <p className="mt-2 text-ink-2">{p.body}</p>
-    </article>
+      <h3 className="mt-4 text-lg font-semibold text-[#111827]">{title}</h3>
+      <p className="mt-2 text-sm leading-relaxed text-[#4B5563]">{description}</p>
+    </div>
   );
 }
 
-export function Faq(p: {
-  items: Array<{ q: string; a: string }>;
-}): React.JSX.Element {
+export function Faq({
+  items,
+}: {
+  items: { q: string; a: string }[];
+}) {
   return (
-    <div className="divide-y divide-line border-y border-line">
-      {p.items.map((item, idx) => (
-        <details key={`${idx}-${item.q}`} className="group">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-display text-lg font-bold text-ink [&::-webkit-details-marker]:hidden">
-            <span>{item.q}</span>
-            <span aria-hidden="true" className="text-2xl text-forest">
-              <span className="group-open:hidden">+</span>
-              <span className="hidden group-open:inline">−</span>
+    <div className="space-y-3">
+      {items.map((item, index) => (
+        <details
+          key={index}
+          className="group rounded-2xl border border-[#E5E7EB] bg-white px-6 py-4 shadow-[0_2px_8px_rgba(15,23,42,0.03)]"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[1rem] font-semibold text-[#111827] [&::-webkit-details-marker]:hidden">
+            {item.q}
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F4F6] text-sm font-medium text-[#4B5563] group-open:hidden">
+              +
+            </span>
+            <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2663EB] text-sm font-medium text-white group-open:inline-flex">
+              ×
             </span>
           </summary>
-          <p className="pb-5 pr-8 text-ink-2">{item.a}</p>
+          <p className="pt-3 pr-8 text-sm leading-relaxed text-[#4B5563]">{item.a}</p>
         </details>
       ))}
     </div>

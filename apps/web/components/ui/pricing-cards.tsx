@@ -1,8 +1,7 @@
 "use client";
+
 import * as React from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { CheckIcon, Cross2Icon, ArrowRightIcon } from "@radix-ui/react-icons";
 
 export interface PricingFeature {
   name: string;
@@ -13,9 +12,7 @@ export interface PricingFeature {
 export interface PricingTier {
   name: string;
   price: number;
-  /** Display symbol for the price, e.g. "$" or "₹". Defaults to "$". */
   priceSymbol?: string;
-  /** BCP-47 locale for grouping digits, e.g. "en-IN". Defaults to "en-US". */
   priceLocale?: string;
   interval?: string;
   description: string;
@@ -35,116 +32,125 @@ export interface PricingCardsProps extends React.HTMLAttributes<HTMLDivElement> 
   sectionClassName?: string;
 }
 
+function CheckIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
 export function PricingCards({
   tiers,
-  className,
   containerClassName,
   cardClassName,
   sectionClassName,
+  className,
   ...props
 }: PricingCardsProps) {
   return (
-    <div className={cn("w-full", sectionClassName)}>
-      <div className={cn("mx-auto w-full max-w-[1160px]", containerClassName)} {...props}>
-        <div className={cn("grid grid-cols-1 gap-5 md:grid-cols-2", className)}>
-          {tiers.map((tier) => {
-            const formattedPrice = `${tier.priceSymbol ?? "$"}${tier.price.toLocaleString(
-              tier.priceLocale ?? "en-US"
-            )}`;
-            const intervalLabel =
-              tier.interval === "monthly"
-                ? "/ month"
-                : tier.interval === "forever"
-                  ? "forever"
-                  : tier.interval || "one-time";
-            const visibleFeatures = tier.features.filter(
-              (f) => !/coming soon/i.test(f.name)
-            );
-            const buttonVariant = tier.highlight ? "default" : "outline";
+    <div
+      className={cn(
+        "mx-auto w-full max-w-[1160px] rounded-[24px] border border-white/90 bg-white/95 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] backdrop-blur",
+        containerClassName,
+        sectionClassName
+      )}
+      {...props}
+    >
+      <div
+        className={cn(
+          "grid grid-cols-1 divide-y divide-[#E5E7EB] md:grid-cols-2 md:divide-x md:divide-y-0",
+          className
+        )}
+      >
+        {tiers.map((tier) => {
+          const formattedPrice = `${tier.priceSymbol ?? "$"}${tier.price.toLocaleString(
+            tier.priceLocale ?? "en-US"
+          )}`;
 
-            return (
-              <article
-                key={tier.name}
-                className={cn(
-                  "relative flex flex-col rounded-[14px] border bg-card p-7 shadow-card",
-                  tier.highlight ? "border-2 border-forest" : "border-line",
-                  cardClassName
-                )}
-              >
-                {tier.highlight && (
-                  <span className="absolute -top-3 left-6 rounded-full bg-lime px-3 py-1 text-xs font-semibold text-ink">
-                    Most popular
-                  </span>
-                )}
+          return (
+            <article
+              key={tier.name}
+              className={cn(
+                "relative flex flex-col p-7",
+                tier.highlight && "bg-[#FFFBF7]/60",
+                cardClassName
+              )}
+            >
+              <h3 className="text-lg font-semibold text-[#111827]">{tier.name}</h3>
+              <p className="mt-1 text-sm text-[#6B7280]">{tier.description}</p>
 
-                <h3 className="font-display text-[1.375rem] font-bold text-ink">
-                  {tier.name}
-                </h3>
+              <div className="mt-5 flex items-baseline gap-1.5">
+                <span className="text-[2.5rem] font-bold leading-none tracking-[-0.03em] text-[#111827]">
+                  {formattedPrice}
+                </span>
+                {tier.interval ? (
+                  <span className="text-sm text-[#6B7280]">{tier.interval}</span>
+                ) : null}
+              </div>
 
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-display text-[2.5rem] font-extrabold leading-none tracking-[-0.02em] text-ink">
-                    {formattedPrice}
-                  </span>
-                  <span className="text-sm text-ink-3">{intervalLabel}</span>
-                </div>
+              <div className="mt-5 border-t border-[#E5E7EB] pt-5" />
 
-                <p className="mt-3 border-b border-line pb-5 text-sm text-ink-2">
-                  {tier.description}
-                </p>
-
-                <ul className="mt-5 flex-1 space-y-3">
-                  {visibleFeatures.map((feature) => (
-                    <li key={feature.name} className="flex items-start gap-3 text-sm">
-                      <span className="mt-0.5" aria-hidden="true">
-                        {feature.included ? (
-                          <CheckIcon className="h-4 w-4 text-forest" />
-                        ) : (
-                          <Cross2Icon className="h-4 w-4 text-ink-3" />
-                        )}
-                      </span>
-                      <span
-                        className={
-                          feature.included
-                            ? "text-ink"
-                            : "text-ink-3 line-through decoration-ink-3/40"
-                        }
-                      >
-                        {feature.name}
-                        {!feature.included && (
-                          <span className="sr-only"> (not included)</span>
-                        )}
-                      </span>
+              <ul className="flex-1 space-y-2.5 text-sm text-[#374151]">
+                {tier.features
+                  .filter((feature) => !/coming soon/i.test(feature.name))
+                  .map((feature, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <CheckIcon className="h-4 w-4 shrink-0 text-[#4B5563]" />
+                      <span>{feature.name}</span>
                     </li>
                   ))}
-                </ul>
+              </ul>
 
-                {tier.cta && (
-                  <div className="mt-7">
-                    {tier.cta.href ? (
-                      <Button asChild size="lg" variant={buttonVariant} className="w-full">
-                        <a href={tier.cta.href}>
-                          {tier.cta.text}
-                          <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
-                        </a>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant={buttonVariant}
-                        className="w-full"
-                        onClick={tier.cta.onClick}
-                      >
-                        {tier.cta.text}
-                        <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+              <div className="mt-7">
+                {tier.highlight ? (
+                  <span className="mb-2 inline-block self-center rounded-full bg-[#111827] px-3 py-0.5 text-[11px] font-semibold text-white">
+                    Most popular
+                  </span>
+                ) : null}
+
+                {tier.cta ? (
+                  tier.cta.href ? (
+                    <a
+                      href={tier.cta.href}
+                      onClick={tier.cta.onClick}
+                      className={cn(
+                        "block w-full rounded-full py-2.5 text-center text-sm font-semibold",
+                        tier.highlight
+                          ? "bg-[#111827] text-white hover:bg-[#1F2937]"
+                          : "border border-[#E5E7EB] bg-white text-[#111827] shadow-xs hover:bg-[#F9FAFB]"
+                      )}
+                    >
+                      {tier.cta.text}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={tier.cta.onClick}
+                      className={cn(
+                        "w-full rounded-full py-2.5 text-sm font-semibold",
+                        tier.highlight
+                          ? "bg-[#111827] text-white hover:bg-[#1F2937]"
+                          : "border border-[#E5E7EB] bg-white text-[#111827] shadow-xs hover:bg-[#F9FAFB]"
+                      )}
+                    >
+                      {tier.cta.text}
+                    </button>
+                  )
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

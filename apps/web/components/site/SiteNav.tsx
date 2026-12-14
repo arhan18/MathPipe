@@ -1,6 +1,5 @@
 "use client";
 
-import type * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -13,159 +12,173 @@ const NAV_LINKS = [
   { label: "Features", href: "/features" },
   { label: "Pricing", href: "/pricing" },
   { label: "Guides", href: "/guides" },
-] as const;
+];
 
-export function SiteNav(): React.JSX.Element {
+export function SiteNav() {
   const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
-  const menuBtnRef = useRef<HTMLButtonElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const wasOpenRef = useRef(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  const actionHref = signedIn ? "/dashboard" : "/login";
+  const actionLabel = signedIn ? "Dashboard" : "Sign in";
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const { data } = await supabaseBrowser().auth.getSession();
+    const active = true;
+    supabaseBrowser()
+      .auth.getSession()
+      .then(({ data }) => {
         if (active && data.session) setSignedIn(true);
-      } catch {
-        // Stay signed out on error
-      }
-    })();
-    return () => { active = false; };
+      });
+    return () => {};
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 80);
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   useEffect(() => {
-    if (!open) {
-      if (wasOpenRef.current) {
-        wasOpenRef.current = false;
-        menuBtnRef.current?.focus();
-      }
-      return;
-    }
-    wasOpenRef.current = true;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeBtnRef.current?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); return; }
-      if (e.key !== "Tab" || !sheetRef.current) return;
-      const focusable = sheetRef.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled])");
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+    if (!mobileOpen || !mobileRef.current) return;
+    const container = mobileRef.current;
+    const focusable = container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    first?.focus();
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
       }
     };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [open]);
-
-  const actionHref = signedIn ? "/dashboard" : "/login";
-  const actionLabel = signedIn ? "Dashboard" : "Sign in";
+    document.addEventListener("keydown", onTab);
+    return () => document.removeEventListener("keydown", onTab);
+  }, [mobileOpen]);
 
   return (
-    <>
-      <header
-        className={cn(
-          "sticky top-0 z-40 border-b transition-colors",
-          scrolled ? "border-line bg-paper/92 backdrop-blur-[2px]" : "border-transparent bg-transparent"
-        )}
-      >
-        <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between px-6 lg:px-12">
-          <Link href="/" aria-label="MathPipe home" className="rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-            <Logo />
-          </Link>
+    <header
+      className={cn(
+        "sticky top-0 z-50 w-full transition-colors duration-200",
+        scrolled
+          ? "border-b border-black/5 bg-white/85 backdrop-blur-md"
+          : "border-b border-transparent bg-transparent"
+      )}
+    >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center">
+          <Logo />
+        </Link>
 
-          <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
-            {NAV_LINKS.map((item) => {
-              const current = pathname?.startsWith(item.href) ?? false;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={current ? "page" : undefined}
-                  className={cn(
-                    "rounded-[10px] text-[0.9375rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink",
-                    current && "text-ink underline decoration-lime decoration-[3px] underline-offset-8"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+        <nav className="hidden lg:flex items-center gap-6">
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href || pathname.startsWith(link.href + "/");
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "text-sm font-medium text-[#111827]/75 transition-colors hover:text-[#111827]",
+                  active && "text-[#111827] font-semibold"
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-          <Link href={actionHref} className="hidden min-h-11 items-center rounded-[10px] border-[1.5px] border-ink px-4 text-sm font-semibold text-ink hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:inline-flex">
+        <div className="hidden lg:flex items-center gap-4">
+          <Link
+            href={actionHref}
+            className="text-sm font-medium text-[#111827]/80 hover:text-[#111827]"
+          >
             {actionLabel}
           </Link>
-
-          <button
-            ref={menuBtnRef}
-            type="button"
-            aria-expanded={open}
-            aria-controls="site-menu"
-            onClick={() => setOpen(true)}
-            className="min-h-11 rounded-[10px] border-[1.5px] border-ink px-4 text-sm font-semibold text-ink hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
+          <Link
+            href="/convert"
+            className="inline-flex h-9 items-center rounded-full bg-[#111827] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
           >
-            Menu
-          </button>
+            Convert free →
+          </Link>
         </div>
-      </header>
 
-      {open && (
-        <div ref={sheetRef} id="site-menu" role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 flex flex-col bg-paper px-6">
-          <div className="flex h-16 items-center justify-between">
-            <Link href="/" aria-label="MathPipe home" onClick={() => setOpen(false)} className="rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              <Logo />
-            </Link>
-            <button ref={closeBtnRef} type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-[10px] px-3 text-sm font-semibold text-ink hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              Close
-            </button>
-          </div>
-          <nav aria-label="Mobile" className="mt-4 flex flex-col">
-            {NAV_LINKS.map((item) => {
-              const current = pathname?.startsWith(item.href) ?? false;
+        <button
+          ref={menuButtonRef}
+          type="button"
+          onClick={() => setMobileOpen((v) => !v)}
+          className="h-9 rounded-full border border-[#E5E7EB] bg-white/90 px-4 text-sm font-semibold text-[#111827] shadow-xs hover:bg-white lg:hidden"
+          aria-expanded={mobileOpen}
+          aria-label="Open menu"
+        >
+          Menu
+        </button>
+      </div>
+
+      {mobileOpen && (
+        <div
+          ref={mobileRef}
+          className="lg:hidden border-t border-black/5 bg-white/95 backdrop-blur-md"
+        >
+          <div className="mx-auto max-w-7xl px-4 py-4 flex flex-col gap-2 sm:px-6">
+            {NAV_LINKS.map((link) => {
+              const active = pathname === link.href || pathname.startsWith(link.href + "/");
               return (
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={current ? "page" : undefined}
-                  onClick={() => setOpen(false)}
-                  className="block min-h-12 border-b border-line py-3 font-display text-xl font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium text-[#111827]/75 transition-colors hover:bg-black/5 hover:text-[#111827]",
+                    active && "text-[#111827] font-semibold"
+                  )}
                 >
-                  {item.label}
+                  {link.label}
                 </Link>
               );
             })}
-            <Link href={actionHref} onClick={() => setOpen(false)} className="block min-h-12 border-b border-line py-3 font-display text-xl font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+            <Link
+              href={actionHref}
+              onClick={() => setMobileOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-[#111827]/80 hover:text-[#111827]"
+            >
               {actionLabel}
             </Link>
-          </nav>
+            <Link
+              href="/convert"
+              onClick={() => setMobileOpen(false)}
+              className="mt-2 inline-flex h-9 items-center justify-center rounded-full bg-[#111827] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
+            >
+              Convert free →
+            </Link>
+          </div>
         </div>
       )}
-    </>
+    </header>
   );
 }

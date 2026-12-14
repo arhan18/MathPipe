@@ -1,11 +1,10 @@
-import type * as React from "react";
 import Link from "next/link";
+
 import { Logo } from "@/components/site/Logo";
 
-const FOOTER_COLUMNS = [
+const columns = [
   {
-    label: "Product",
-    heading: "Product",
+    title: "Product",
     links: [
       { label: "Features", href: "/features" },
       { label: "Pricing", href: "/pricing" },
@@ -14,18 +13,16 @@ const FOOTER_COLUMNS = [
     ],
   },
   {
-    label: "Resources",
-    heading: "Resources",
+    title: "Resources",
     links: [
       { label: "Blog", href: "/blog" },
       { label: "Guides", href: "/guides" },
-      { label: "Compare", href: "/compare" },
+      { label: "Convert", href: "/convert" },
       { label: "Contact", href: "/contact" },
     ],
   },
   {
-    label: "Legal",
-    heading: "Trust",
+    title: "Policies",
     links: [
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
@@ -33,40 +30,67 @@ const FOOTER_COLUMNS = [
       { label: "Refunds", href: "/refund-policy" },
     ],
   },
-] as const;
+  {
+    title: "Compare",
+    links: [
+      { label: "Compare", href: "/compare" },
+      { label: "Math PDF to Word", href: "/math-pdf-to-word" },
+      { label: "Physics PDF to Word", href: "/physics-pdf-to-word" },
+      { label: "Calculus PDF to Word", href: "/calculus-pdf-to-word" },
+    ],
+  },
+];
 
 export function SiteFooter(): React.JSX.Element {
   return (
-    <footer className="border-t border-line bg-paper-2">
-      <div className="mx-auto max-w-[1160px] px-6 py-16 lg:px-12">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
+    <footer className="px-4 pb-6 pt-8 sm:px-6 lg:px-8">
+      <div className="footer-aurora-bg mx-auto max-w-[1240px] overflow-hidden rounded-[28px] border border-[#E5E7EB]/80 px-6 pt-10 pb-8 lg:px-12">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#E5E7EB]/80 pb-8 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
             <Logo />
-            <p className="mt-3 max-w-xs text-sm text-ink-2">
-              The PDF-to-Word converter built for math and STEM. Equations stay editable.
-            </p>
+            <span className="text-sm text-[#6B7280]">Editable math in Word.</span>
           </div>
-          {FOOTER_COLUMNS.map((column) => (
-            <nav key={column.label} aria-label={column.label}>
-              <p className="text-sm font-semibold text-ink">{column.heading}</p>
-              <ul className="mt-3 space-y-2 text-sm">
+        </div>
+
+        <div className="mt-10 grid grid-cols-2 gap-8 md:grid-cols-4">
+          {columns.map((column, index) => (
+            <div
+              key={column.title}
+              className={
+                index > 0
+                  ? "md:border-l md:border-[#E5E7EB]/70 md:pl-6"
+                  : undefined
+              }
+            >
+              <h3 className="text-sm font-semibold text-[#111827]">{column.title}</h3>
+              <ul className="mt-4 space-y-2">
                 {column.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-block min-h-6 py-0.5 text-ink-2 underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      className="text-sm text-[#6B7280] transition-colors hover:text-[#111827]"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </nav>
+            </div>
           ))}
         </div>
-        <div className="mt-12 border-t border-line pt-6 text-xs text-ink-3">
-          © {new Date().getFullYear()} MathPipe
+
+        <div className="mt-12 text-center">
+          <p
+            aria-hidden="true"
+            className="select-none font-display text-[clamp(3.75rem,15vw,12rem)] font-extrabold leading-[0.88] tracking-[-0.045em] text-[#111827]"
+          >
+            MathPipe
+          </p>
         </div>
+
+        <p className="mt-6 text-center text-xs text-[#6B7280]">
+          © {new Date().getFullYear()} MathPipe. Built for real math.
+        </p>
       </div>
     </footer>
   );

@@ -1,29 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #FAFAFA;
-  --color-paper-2: #F3F4F6;
+  --color-paper: #FFFFFF;
+  --color-paper-2: #F5F7FA;
   --color-card: #FFFFFF;
-  --color-ink: #0F172A;
-  --color-ink-2: #475569;
-  --color-ink-3: #64748B;
-  --color-line: #E2E8F0;
-  --color-forest: #14532D;
-  --color-forest-700: #0F3F22;
-  --color-lime: #DCFCE7;
-  --color-badge-bg: #DCFCE7;
-  --color-pen: #14532D;
-  --color-pill-fg: #F8FAFC;
-  --color-danger: #B42318;
-  --color-ok: #15803D;
+  --color-ink: #111827;
+  --color-ink-2: #4B5563;
+  --color-ink-3: #6B7280;
+  --color-line: #E5E7EB;
+  --color-forest: #2663EB;
+  --color-forest-700: #1D4ED8;
+  --color-lime: #DBEAFE;
+  --color-badge-bg: #EFF6FF;
+  --color-pen: #2663EB;
+  --color-pill-fg: #FFFFFF;
+  --color-danger: #DC2626;
+  --color-ok: #16A34A;
   --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-hand: var(--font-mono);
   --font-math: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
-  --shadow-card: 0 1px 2px rgba(20,32,26,.06);
-  --shadow-lift: 0 30px 60px -30px rgba(20,32,26,.35);
-  --shadow-btn: 0 8px 18px -8px rgba(20,32,26,.45), inset 0 -2px 0 rgba(0,0,0,.25);
+  --shadow-card: 0 1px 2px rgba(15,23,42,.06);
+  --shadow-lift: 0 30px 60px -30px rgba(15,23,42,.25);
+  --shadow-btn: 0 8px 20px -4px rgba(38,99,235,.45);
   --ease-out-quart: cubic-bezier(.22,1,.36,1);
   --color-background: var(--color-paper);
   --color-foreground: var(--color-ink);
@@ -41,7 +42,6 @@
   --color-border: var(--color-line);
   --color-input: var(--color-line);
   --color-ring: var(--color-forest);
-  /* transitional: remove in brief 60 */
   --color-ink-soft: var(--color-card);
   --color-neutral-100: var(--color-ink);
   --color-neutral-200: var(--color-ink);
@@ -71,16 +71,50 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 1.0625rem;
+  font-size: 1rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
-h1, h2, h3 {
-  font-family: var(--font-display);
-  color: var(--color-ink);
-  text-wrap: balance;
+.sky-hero-bg {
+  background: linear-gradient(180deg, #74BCFF 0%, #B4DAFF 34%, #E3F0FF 62%, #FFF5EA 84%, #FFFFFF 100%);
+}
+
+.sky-pricing-bg {
+  background: linear-gradient(180deg, #74BCFF 0%, #B4DAFF 28%, #EAF3FF 55%, #FFF4E8 80%, #FFFFFF 100%);
+}
+
+.cobalt-shift-bg {
+  background: linear-gradient(180deg, #6BB3FF 0%, #2B62DE 42%, #132A7A 76%, #0B1437 100%);
+}
+
+.warm-bento-bg {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF6EE 25%, #FFF4EA 75%, #FFFFFF 100%);
+}
+
+.footer-aurora-bg {
+  background:
+    radial-gradient(circle at 12% 96%, rgba(154, 224, 255, 0.55) 0%, transparent 48%),
+    radial-gradient(circle at 88% 96%, rgba(208, 178, 255, 0.55) 0%, transparent 48%),
+    #F5F7FA;
+}
+
+.btn-minmin-blue {
+  background: linear-gradient(180deg, #4B8DFF 0%, #2663EB 100%);
+  box-shadow: 0 8px 20px -4px rgba(38, 99, 235, 0.45);
+}
+
+.btn-minmin-blue:hover {
+  background: linear-gradient(180deg, #3B7FF5 0%, #1D4ED8 100%);
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
 }
 
 math {
@@ -158,35 +192,6 @@ input, select, textarea {
 .js-reveal [data-reveal].is-in {
   opacity: 1;
   transform: none;
-}
-
-/* transitional: remove in brief 60 */
-.border-white\/5,
-.border-white\/10,
-.border-white\/15,
-.border-white\/20,
-.border-white\/25 {
-  border-color: var(--color-line);
-}
-
-.hover\:border-white\/25:hover,
-.hover\:border-white\/40:hover {
-  border-color: var(--color-ink-3);
-}
-
-.divide-white\/10 > :not(:last-child) {
-  border-color: var(--color-line);
-}
-
-.bg-white\/5,
-.bg-white\/10,
-.bg-black\/40 {
-  background-color: var(--color-paper-2);
-}
-
-.text-white\/70,
-.text-white\/90 {
-  color: var(--color-ink-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
