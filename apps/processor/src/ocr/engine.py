@@ -1,6 +1,7 @@
 """GLM-OCR backends. Lazy heavy imports; module imports with stdlib only."""
 from __future__ import annotations
 
+import base64
 import io
 import os
 import tempfile
@@ -137,8 +138,58 @@ class TransformersBackend:
         return text.strip()
 
 
+class VllmBackend:
+    """vLLM backend for optimized model serving and inference."""
+
+    name = "vllm"
+
+    def __init__(
+        self,
+        model_id: str = "zai-org/GLM-OCR",
+        max_tokens: int = 4096,
+    ) -> None:
+        self._model_id = model_id
+        self._max_tokens = max_tokens
+        self._llm: Any = None
+
+    def recognize(self, png: bytes, prompt: str = TEXT_PROMPT) -> str:
+        from vllm import LLM, SamplingParams
+
+        if self._llm is None:
+            try:
+                self._llm = LLM(
+                    model=self._model_id,
+                    speculative_config={"method": "mtp", "num_speculative_tokens": 1},
+                    gpu_memory_utilization=0.85,
+                    max_model_len=8192,
+                    trust_remote_code=True,
+                )
+            except (TypeError, ValueError):
+                self._llm = LLM(
+                    model=self._model_id,
+                    gpu_memory_utilization=0.85,
+                    max_model_len=8192,
+                    trust_remote_code=True,
+                )
+
+        b64 = base64.b64encode(png).decode("ascii")
+        data_uri = f"data:image/png;base64,{b64}"
+
+        outputs = self._llm.chat(
+            [[{
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": data_uri}},
+                    {"type": "text", "text": prompt},
+                ],
+            }]],
+            sampling_params=SamplingParams(temperature=0.0, max_tokens=self._max_tokens),
+        )
+        return outputs[0].outputs[0].text.strip()
+
+
 def make_backend(kind: str | None = None) -> OcrBackend:
-    """kind None -> env MATHPIPE_OCR_BACKEND, default 'transformers'. Values: mlx, transformers, fake."""
+    """kind None -> env MATHPIPE_OCR_BACKEND, default 'transformers'. Values: mlx, transformers, fake, vllm."""
     if kind is None:
         selected = os.environ.get("MATHPIPE_OCR_BACKEND") or "transformers"
     else:
@@ -149,6 +200,8 @@ def make_backend(kind: str | None = None) -> OcrBackend:
         return MlxBackend()
     if selected == "transformers":
         return TransformersBackend()
+    if selected == "vllm":
+        return VllmBackend()
     if selected == "fake":
         return FakeBackend()
     raise ValueError(f"Unknown OCR backend: {selected!r}")

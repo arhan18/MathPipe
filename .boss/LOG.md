@@ -50,3 +50,15 @@
 - 40 test_latex_in.py: freellmapi/auto:reliable; 40b fix (root key): agy:gemini-4-hydrogen.
 - 41 latex_in.py: v1 freellmapi/auto:reliable (stub, 16/20 fail); r1 all models failed; r2 freellmapi/auto:smart (15/20); r3 + r4 agy:gemini-4-hydrogen -> 20/20.
 - Full suite: 165 tests OK (1 skipped). OCR equations: 94/95 parse and render to OMML (fail: \{ ... \} set braces).
+
+## 2026-12-12 D1 move + callback
+- w5 (60-63) D1 schema/jobstore/repo: freellmapi auto:smart + Hydrogen; 61c type fix retry OK.
+- w6 (70-87) 18 page/route D1 swaps: all written; 82b/83b import retries OK. tsc + next build pass.
+- 64/65 keepalive Worker, 88 wrangler D1 binding, 89 R2 presigned PUT, 90 dispatch, 91 callback, 92 uploads dispatch: subq-savant-1.4-free. tsc + build + check.sh OK.
+- D1 mathpipe-db created (56d7a3a2-...), 0001_init applied remotely. R2 not enabled on account (code 10042).
+
+- **145 / 145b (`apps/web/app/globals.css`)**: `freellmapi/auto:reliable` -> `freellmapi/auto:fast` (27.6s) — restored Tailwind v4 `@import "tailwindcss";` + `@theme` Precision SaaS palette + `.skip-link` + a11y/reveal rules.
+- **146 / 146b (`apps/web/hooks/use-convert.ts`)**: `freellmapi/auto:reliable` -> `freellmapi/auto:fast` (37.2s) — guarded `/api/v1/plans/quotas` behind `supabaseBrowser().auth.getSession()`.
+- **147 (`apps/web/app/api/v1/uploads/route.ts`)**: `freellmapi/auto:fast` (89.6s) — switched `getObjectStorage().put` to `(await getStorageAsync()).put`.
+- **148 (`apps/web/lib/plans.ts`)**: `freellmapi/auto:fast` (79.7s) — updated Pro `400 pages / month`, Power `1,500 pages / month`, Free `Auto-deleted in 24 hours`.
+- **149 (`apps/processor/tests/test_hardening.py`)**: `freellmapi/auto:fast` (18.7s) — fixed `test_modal_validate_job_urls` callback URL arg.

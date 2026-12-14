@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useJobStatus } from "@/hooks/use-job-status";
+import { supabaseBrowser } from "@/lib/supabase-client";
 
 export type Mode = "standard" | "verified";
 export type Phase = "pick" | "uploading" | "working" | "done" | "failed";
@@ -51,10 +52,16 @@ export function useConvert(): {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/v1/plans/quotas")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (active) setQuotas(j?.quotas ?? null); })
-      .catch(() => { if (active) setQuotas(null); });
+    (async () => {
+      if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        const { data } = await supabaseBrowser().auth.getSession();
+        if (!data.session) return;
+      }
+      fetch("/api/v1/plans/quotas")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (active) setQuotas(j?.quotas ?? null); })
+        .catch(() => { if (active) setQuotas(null); });
+    })();
     return () => { active = false; };
   }, []);
 

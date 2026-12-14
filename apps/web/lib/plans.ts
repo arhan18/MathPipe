@@ -48,7 +48,7 @@ export function tiersForCountry(country: string): PricingTier[] {
       description: "10 pages / month, no card",
       features: [
         { name: "Native Word OMML equations", included: true },
-        { name: "Auto-deleted in 7 days", included: true },
+        { name: "Auto-deleted in 24 hours", included: true },
       ],
       cta: { text: "Convert free", href: "/convert" },
     },
@@ -71,7 +71,7 @@ export function tiersForCountry(country: string): PricingTier[] {
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
       interval: "monthly",
-      description: "1,000 pages / month",
+      description: "400 pages / month",
       highlight: true,
       features: [
         { name: "100 AI verification credits / month", included: true },
@@ -85,7 +85,7 @@ export function tiersForCountry(country: string): PricingTier[] {
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
       interval: "monthly",
-      description: "3,000 pages / month",
+      description: "1,500 pages / month",
       features: [
         { name: "300 AI verification credits / month", included: true },
         { name: "Batch conversion", included: true },

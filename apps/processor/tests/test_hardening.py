@@ -50,15 +50,16 @@ class TestHardening(unittest.TestCase):
             "http://169.254.169.254/latest",
             "https://evil.example/a.pdf",
         ]
-        accepted = [
-            "https://abc.r2.cloudflarestorage.com/source.pdf",
-            "https://abc.r2.cloudflarestorage.com/out.docx",
-            "https://mathpipe.com/api/internal/jobs/callback",
-        ]
         for url in rejected:
             self.assertFalse(validate_job_urls(url, url, url), f"Should reject {url}")
-        for url in accepted:
-            self.assertTrue(validate_job_urls(url, url, url), f"Should accept {url}")
+        self.assertTrue(
+            validate_job_urls(
+                "https://abc.r2.cloudflarestorage.com/source.pdf",
+                "https://abc.r2.cloudflarestorage.com/out.docx",
+                "https://mathpipe.com/api/internal/jobs/callback",
+            ),
+            "Should accept valid R2 source/output URLs and mathpipe callback URL",
+        )
 
     def test_ai_check_hard_region(self) -> None:
         request = AiRegionRequest(candidate_latex=r"x^2", image_png=b"", region_id="r1")

@@ -21,7 +21,7 @@ def convert_pdf_ocr(
     pdf_path: str,
     backend: OcrBackend,
     *,
-    dpi: int = 200,
+    dpi: int = 150,
     first_page: int = 1,
     last_page: int | None = None,
     on_page: Callable[[int, int], None] | None = None,
