@@ -7,17 +7,6 @@ import { TokenBucketLimiter, errorBody, newRequestId, statusFor, type AccountTie
 import { startRequest, logEvent } from "@mathpipe/observability";
 import { getD1 } from "@/lib/d1";
 
-/**
- * Shared API plumbing (§21.1, §43.1, §51.1).
- *
- * Scaffold status (Phase 2): no live Supabase project exists yet, so every
- * protected route answers 503 AUTH_NOT_CONFIGURED until env is present.
- * The session check below is the real implementation — it activates the
- * moment NEXT_PUBLIC_SUPABASE_URL + ANON_KEY are configured (Phase 3).
- * The in-memory JobStore is replaced by the D1 implementation when configured;
- * the JobStore interface (and all route logic) stays identical.
- */
-
 const memoryStore = new InMemoryJobStore();
 let d1Store: JobStore | null = null;
 
@@ -70,9 +59,31 @@ export function apiError(code: string, message: string, requestId: string, detai
 
 export function clientIdentity(req: Request, userId?: string): string {
   if (userId) return `user:${userId}`;
-  const forwarded = req.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   return `ip:${ip}`;
+}
+
+export async function checkDailyFreeIpLimit(req: Request, maxPerDay = 5): Promise<{ ok: true } | { ok: false; response: NextResponse }> {
+  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const msgUint8 = new TextEncoder().encode(ip);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const ipHash = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  const day = new Date().toISOString().slice(0, 10);
+  const db = await getD1();
+  if (!db) return { ok: true };
+  const stmt = db.prepare(
+    "INSERT INTO ip_daily_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT(ip_hash, day) DO UPDATE SET count = count + 1 RETURNING count"
+  );
+  const result = await stmt.bind(ipHash, day).first<{ count: number }>();
+  const count = result?.count ?? 1;
+  if (count > maxPerDay) {
+    return {
+      ok: false,
+      response: apiError("RATE_LIMITED", "Daily free upload limit reached for this network.", newRequestId(), undefined, 429),
+    };
+  }
+  return { ok: true };
 }
 
 /** Phase 3 resolves the real tier from subscriptions; scaffold assumes free for authed users. */

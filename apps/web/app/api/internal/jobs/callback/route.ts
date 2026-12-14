@@ -3,6 +3,7 @@ import { getJobStore } from "@/lib/api";
 import { getD1, newId } from "@/lib/d1";
 import { insertArtifact } from "@/lib/repo";
 import { outputKey, DOCX_TYPE } from "@/lib/dispatch";
+import { settleQuota, refundQuota } from "@/lib/quotas";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export async function POST(req: Request): Promise<Response> {
   const raw = await req.text();
   const secret = process.env.CALLBACK_SECRET ?? "";
   if (!(await verify(raw, req.headers.get("x-mathpipe-signature"), secret))) {
-    return Response.json({ ok: false }, { status: 401 });
+    return Response.json({ ok: false }, { status: 403 });
   }
 
   let body: unknown;
@@ -109,6 +110,9 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json({ ok: true, ignored: true });
     }
 
+    const actualPages = Math.max(0, Math.floor(Number(pages) || 0));
+    await settleQuota({ jobId: job.id, actualPages });
+
     const db = await getD1();
     if (db) {
       await insertArtifact({
@@ -118,14 +122,16 @@ export async function POST(req: Request): Promise<Response> {
         storageKey: outputKey(job.userId, job.id),
         contentType: DOCX_TYPE,
       });
+      const eventKind = job.mode === "verified" ? "verification_page_consumed" : "conversion_page_consumed";
       await db
         .prepare(
-          "INSERT INTO usage_events (id, user_id, kind, quantity, job_id, created_at) VALUES (?, ?, 'conversion_page_consumed', ?, ?, ?)",
+          `INSERT INTO usage_events (id, user_id, kind, quantity, job_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           newId(),
           job.userId,
-          Math.max(0, Math.floor(Number(pages) || 0)),
+          eventKind,
+          actualPages,
           job.id,
           new Date().toISOString(),
         )
@@ -139,6 +145,7 @@ export async function POST(req: Request): Promise<Response> {
     const errorCode: ErrorCode =
       errorCodeValue === "file_too_large" ? "FILE_TOO_LARGE" : "PROCESSING_FAILED";
     await store.transition(job.id, "failed", { errorCode, retryable: false });
+    await refundQuota({ jobId: job.id });
     return Response.json({ ok: true });
   }
 

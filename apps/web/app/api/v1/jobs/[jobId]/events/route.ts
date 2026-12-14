@@ -4,13 +4,7 @@ import { getJobStore, requireUser, checkLimit, apiError } from "@/lib/api";
 
 export const runtime = "nodejs";
 
-/**
- * GET /api/v1/jobs/[jobId]/events — SSE stream (§21.1).
- *
- * Reconnection: client sends Last-Event-ID (sequence); missed events replay
- * from the log when still available, otherwise a fresh snapshot is sent and
- * the client reconciles. Heartbeat every 20s. Client stops on terminal state.
- */
+const TERMINAL = new Set(["completed", "completed_with_warnings", "failed", "cancelled", "expired"]);
 
 function encode(event: JobEvent | { snapshot: unknown; sequence: number }): string {
   if ("snapshot" in event) {
@@ -43,42 +37,67 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
     async start(controller) {
       const enc = new TextEncoder();
       const send = (chunk: string) => controller.enqueue(enc.encode(chunk));
-      send(encode({ snapshot: toSnapshot(job), sequence: job.sequence }));
-      for (const e of missed) send(encode(e));
 
       let closed = false;
-      const heartbeat = setInterval(() => {
+      let heartbeat: NodeJS.Timeout | undefined;
+      let poller: NodeJS.Timeout | undefined;
+      let maxTimer: NodeJS.Timeout | undefined;
+
+      const closeStream = () => {
+        closed = true;
+        if (heartbeat) clearInterval(heartbeat);
+        if (poller) clearInterval(poller);
+        if (maxTimer) clearTimeout(maxTimer);
+        try {
+          controller.close();
+        } catch {}
+      };
+
+      maxTimer = setTimeout(closeStream, 180_000);
+
+      send(encode({ snapshot: toSnapshot(job), sequence: job.sequence }));
+      for (const e of missed) {
+        send(encode(e));
+        if (TERMINAL.has(e.state)) {
+          closeStream();
+          return;
+        }
+      }
+
+      if (TERMINAL.has(job.state)) {
+        closeStream();
+        return;
+      }
+
+      heartbeat = setInterval(() => {
         if (closed) return;
         try {
           controller.enqueue(enc.encode(`event: heartbeat\ndata: {"apiVersion":"${API_VERSION}"}\n\n`));
         } catch {
-          closed = true;
-          clearInterval(heartbeat);
-          clearInterval(poller);
+          closeStream();
         }
       }, 20000);
 
       let seen = Math.max(job.sequence, ...missed.map((e) => e.sequence), 0);
-      const poller = setInterval(async () => {
+      poller = setInterval(async () => {
         if (closed) return;
         try {
           const fresh = await store.eventsSince(jobId, seen);
           for (const e of fresh) {
             send(encode(e));
             seen = Math.max(seen, e.sequence);
+            if (TERMINAL.has(e.state)) {
+              closeStream();
+              break;
+            }
           }
         } catch {
-          closed = true;
-          clearInterval(heartbeat);
-          clearInterval(poller);
+          closeStream();
         }
       }, 2000);
 
       req.signal.addEventListener("abort", () => {
-        closed = true;
-        clearInterval(heartbeat);
-        clearInterval(poller);
-        controller.close();
+        closeStream();
       });
     },
   });

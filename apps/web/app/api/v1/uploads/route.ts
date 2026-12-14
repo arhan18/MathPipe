@@ -5,20 +5,16 @@ import { startRequest, logEvent } from "@mathpipe/observability";
 import { getJobStore, requireUser, checkLimit, apiError } from "@/lib/api";
 import { getObjectStorage } from "@/lib/storage";
 import { storageKey } from "@mathpipe/storage";
-import { resolveQuotas, authorizeConversion, authorizeFileSize } from "@/lib/quotas";
-import { countPdfPages, looksLikePdf } from "@/lib/pdf";
+import { resolveQuotas, authorizeConversion, authorizeFileSize, countActiveJobs, reserveQuota, refundQuota } from "@/lib/quotas";
+import { inspectPdf, looksLikePdf, countPdfPages } from "@/lib/pdf";
 import { getD1, requireD1 } from "@/lib/d1";
 import { ensureProfileD1 } from "@mathpipe/db";
 import { insertArtifact } from "@/lib/repo";
 import { dispatchConversion } from "@/lib/dispatch";
+import { checkDailyFreeIpLimit } from "@/lib/api";
 
 export const runtime = "nodejs";
 
-/**
- * POST /api/v1/uploads — multipart { file, mode, pageRange?, idempotencyKey }.
- * Validates → stores source → creates the job → returns it. The processor
- * picks the job up from the jobs table (Modal webhook, Phase 9-ops).
- */
 export async function POST(req: Request) {
   const requestId = newRequestId();
   const limited = checkLimit(req, "upload");
@@ -42,50 +38,85 @@ export async function POST(req: Request) {
     return apiError("INVALID_INPUT", "Fields required: file (PDF), mode (standard|verified).", requestId);
   }
 
+  let quotasData: Awaited<ReturnType<typeof resolveQuotas>>;
+  try {
+    quotasData = await resolveQuotas(auth.user.id);
+  } catch {
+    return apiError("INTERNAL", "Service temporarily unavailable.", requestId, undefined, 503);
+  }
+  const { quotas, usedConversion, usedVerified } = quotasData;
+
+  const maxBytes = Math.min(quotas.maxFileMb, 25) * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return apiError("FILE_TOO_LARGE", "File exceeds the maximum upload size.", requestId, undefined, 400);
+  }
+
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!looksLikePdf(bytes)) {
     return apiError("FILE_INVALID", "That file is not a PDF.", requestId);
   }
 
-  const { quotas, usedConversion, usedVerified } = await resolveQuotas(auth.user.id);
-  const sizeMb = bytes.length / 1024 / 1024;
-  const sizeCheck = authorizeFileSize(quotas, sizeMb);
-  if (!sizeCheck.ok) return apiError(sizeCheck.code, sizeCheck.message, requestId);
-
-  const pages = await countPdfPages(bytes);
-  if (pages !== null) {
-    const quota = authorizeConversion(
-      quotas,
-      {
-        conversionUsed: usedConversion, conversionAllowed: quotas.conversionPages,
-        verifiedUsed: usedVerified, verifiedAllowed: quotas.verifiedPages,
-        conversionRemaining: Math.max(0, quotas.conversionPages - usedConversion),
-        verifiedRemaining: Math.max(0, quotas.verifiedPages - usedVerified),
-      },
-      pages,
-      mode,
+  const pdf = await inspectPdf(bytes);
+  if (!pdf.ok) {
+    return apiError(
+      pdf.reason === "encrypted" ? "FILE_ENCRYPTED" : "FILE_INVALID",
+      pdf.reason === "encrypted" ? "Encrypted PDFs are not supported." : "Could not read PDF page count.",
+      requestId,
+      undefined,
+      400
     );
-    if (!quota.ok) return apiError(quota.code, quota.message, requestId);
+  }
+  const pages = pdf.pages;
+
+  if (quotas.planId === "free") {
+    const ipLimit = await checkDailyFreeIpLimit(req);
+    if (!ipLimit.ok) return ipLimit.response;
   }
 
+  const active = await countActiveJobs(auth.user.id);
+  if (active >= quotas.maxConcurrentJobs) {
+    return apiError("RATE_LIMITED", "Too many concurrent conversions. Please wait for one to finish.", requestId, undefined, 429);
+  }
+
+  const [rangeStart, rangeEnd] = (typeof pageRange === "string" ? pageRange.split("-") : []).map(Number);
+  const firstPage = Math.max(1, isNaN(rangeStart) ? 1 : rangeStart);
+  const lastPage = Math.min(pages, Math.max(firstPage, isNaN(rangeEnd) ? pages : rangeEnd), quotas.maxPagesPerJob);
+  const pagesToCharge = Math.max(1, lastPage - firstPage + 1);
+
+  const quota = authorizeConversion(
+    quotas,
+    {
+      conversionUsed: usedConversion,
+      conversionAllowed: quotas.conversionPages,
+      verifiedUsed: usedVerified,
+      verifiedAllowed: quotas.verifiedPages,
+      conversionRemaining: Math.max(0, quotas.conversionPages - usedConversion),
+      verifiedRemaining: Math.max(0, quotas.verifiedPages - usedVerified),
+    },
+    pagesToCharge,
+    mode,
+  );
+  if (!quota.ok) return apiError(quota.code, quota.message, requestId);
+
   const jobId = randomUUID();
+  await reserveQuota({ userId: auth.user.id, jobId, mode, pages: pagesToCharge });
+
   const key = storageKey(auth.user.id, jobId, "source.pdf");
   try {
     await getObjectStorage().put(key, bytes, { contentType: "application/pdf" });
   } catch (e) {
+    await refundQuota({ jobId }).catch(() => {});
     logEvent(ctx, "upload_store_failed", {});
     return apiError("INTERNAL", "Could not store the upload. Please retry.", requestId);
   }
 
   const store = await getJobStore();
   const d1Configured = (await getD1()) !== null;
-  // Profile bootstrap: signups create auth.users rows but no profiles row
-  // (trigger migration 2026100605 covers future envs); without this the
-  // conversion_jobs FK rejects the insert for every first-time user.
   if (d1Configured) {
     await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
   }
-  const { job } = await store.create({
+
+  const createdRes = await store.create({
     id: jobId,
     userId: auth.user.id,
     sourceFileId: key,
@@ -93,6 +124,13 @@ export async function POST(req: Request) {
     pageRange: typeof pageRange === "string" && pageRange ? pageRange : null,
     idempotencyKey: typeof idempotencyKey === "string" && idempotencyKey ? idempotencyKey : randomUUID(),
   });
+
+  if ("created" in createdRes && !createdRes.created) {
+    await refundQuota({ jobId }).catch(() => {});
+    return Response.json({ apiVersion: API_VERSION, job: toSnapshot(createdRes.job), pages }, { status: 200 });
+  }
+
+  const job = createdRes.job;
   if (d1Configured) {
     await insertArtifact({
       jobId: job.id,
@@ -103,24 +141,22 @@ export async function POST(req: Request) {
       sizeBytes: bytes.length,
     });
   }
-  // Record the artifact + walk the legal entry chain (uploaded → validating
-  // → queued). The processor takes the job up from queued (→ analyzing).
-  const v = await store.transition(job.id, "validating");
-  if (!v) return apiError("INTERNAL", "Could not start the job. Please retry.", requestId);
-  const q = await store.transition(job.id, "queued");
-  const current = q ?? (await store.get(job.id));
-  logEvent(ctx, "job_created", { jobId: job.id, mode, pages: pages ?? -1 });
 
-  // Start the GPU converter (Modal). Without config the job waits in queued.
-  const dispatched = await dispatchConversion({
+  await store.transition(job.id, "validating");
+  await store.transition(job.id, "queued");
+  logEvent(ctx, "job_created", { jobId: job.id, mode, pages });
+
+  await dispatchConversion({
     jobId: job.id,
     userId: auth.user.id,
     sourceKey: key,
     origin: new URL(req.url).origin,
+    firstPage,
+    lastPage,
   });
-  if (!dispatched) logEvent(ctx, "processor_dispatch_skipped", { jobId: job.id });
+
   return Response.json(
-    { apiVersion: API_VERSION, job: toSnapshot(current ?? job), pages },
+    { apiVersion: API_VERSION, job: toSnapshot(job), pages },
     { status: 201 },
   );
 }

@@ -14,15 +14,6 @@ import {
 
 export const runtime = "nodejs";
 
-/**
- * POST /api/v1/billing/webhook — Dodo Payments events (§26.1).
- *
- * Verify → idempotency lookup → persist raw event → apply entitlement
- * transactionally → audit → acknowledge. Duplicates and out-of-order
- * deliveries are safe: the event ledger (billing_events.event_id unique)
- * makes replays no-ops and stale transitions are rejected against the
- * current subscription row.
- */
 export async function POST(req: Request) {
   const requestId = newRequestId();
   const ctx = startRequest(requestId);
@@ -43,7 +34,7 @@ export async function POST(req: Request) {
   );
   if (!verified.ok) {
     logEvent(ctx, "webhook_rejected", { failure: verified.failure });
-    return apiError("INVALID_INPUT", "Invalid webhook signature.", requestId, undefined, 401);
+    return apiError("INVALID_INPUT", "Invalid webhook signature.", requestId, undefined, 403);
   }
 
   let event: { id?: string; type?: string; data?: Record<string, unknown> };
@@ -58,12 +49,9 @@ export async function POST(req: Request) {
     return apiError("INVALID_INPUT", "Webhook event is missing id or type.", requestId);
   }
 
-  // Persist + apply via D1. Until the database is connected, acknowledge
-  // receipt without state changes so Dodo stops retrying, and record the gap
-  // for reconciliation.
   if ((await getD1()) === null) {
     logEvent(ctx, "webhook_parked", { eventId, eventType });
-    return Response.json({ apiVersion: API_VERSION, received: true, parked: true });
+    return apiError("INTERNAL", "Database unavailable.", requestId, undefined, 500);
   }
 
   const seen = await billingEventSeen(eventId);
@@ -85,7 +73,6 @@ export async function POST(req: Request) {
       payload: event,
     });
   } catch {
-    // Unique violation under racing duplicates → safe acknowledge.
     if (await billingEventSeen(eventId)) {
       return Response.json({ apiVersion: API_VERSION, received: true, duplicate: true });
     }
@@ -95,7 +82,6 @@ export async function POST(req: Request) {
 
   if (!transition.noop && userId) {
     const sub = await activeSubscription(userId);
-    // Stale-transition guard: only move forward from a known active row.
     if (sub && (transition.status !== "active" || sub.plan_id !== transition.plan)) {
       const patch: { status: string; plan_id?: string } = { status: transition.status };
       if (transition.status === "active") patch.plan_id = transition.plan;

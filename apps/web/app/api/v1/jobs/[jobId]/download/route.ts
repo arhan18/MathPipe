@@ -24,7 +24,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
     return apiError("INVALID_INPUT", `Document is not ready (state: ${job.state}).`, requestId);
   }
 
-  // Newest output artifact wins.
   let key: string | null = null;
   if ((await getD1()) !== null) {
     key = await latestOutputKey(jobId, auth.user.id);
@@ -32,6 +31,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ jobId: s
   if (!key) {
     return apiError("NOT_FOUND", "No finished document for this job yet.", requestId);
   }
-  const url = await getObjectStorage().presignedDownloadUrl(key, 3600);
-  return Response.json({ apiVersion: API_VERSION, url, expiresIn: 3600 });
+  const url = await getObjectStorage().presignedDownloadUrl(key, 300);
+  return Response.json({ apiVersion: API_VERSION, url, expiresIn: 300 });
 }

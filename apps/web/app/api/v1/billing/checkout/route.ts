@@ -10,13 +10,6 @@ const PLAN_ENV: Record<string, string> = {
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://mathpipe.arhanahmad.com";
 
-/**
- * POST /api/v1/billing/checkout — start a Dodo checkout session.
- *
- * Returns a hosted checkout URL. This route never grants entitlements: those
- * come only from verified webhooks, so a returning customer cannot fake a
- * plan by replaying a success redirect.
- */
 export async function POST(req: Request) {
   const requestId = newRequestId();
   const limited = checkLimit(req, "jobs");
@@ -25,8 +18,12 @@ export async function POST(req: Request) {
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
 
-  const body = (await req.json().catch(() => null)) as { plan?: string } | null;
-  const plan = body?.plan ?? "";
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || "price" in body || "amount" in body || "customerId" in body || "customer_id" in body) {
+    return apiError("INVALID_INPUT", "Invalid checkout payload.", requestId, undefined, 400);
+  }
+  const plan = typeof body.plan === "string" ? body.plan : "";
+
   const envName = PLAN_ENV[plan];
   if (!envName) {
     return apiError("INVALID_INPUT", "Unknown plan.", requestId);
