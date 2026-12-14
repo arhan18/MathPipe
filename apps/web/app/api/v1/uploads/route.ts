@@ -68,11 +68,6 @@ export async function POST(req: Request) {
   }
   const pages = pdf.pages;
 
-  if (quotas.planId === "free") {
-    const ipLimit = await checkDailyFreeIpLimit(req);
-    if (!ipLimit.ok) return ipLimit.response;
-  }
-
   const active = await countActiveJobs(auth.user.id);
   if (active >= quotas.maxConcurrentJobs) {
     return apiError("RATE_LIMITED", "Too many concurrent conversions. Please wait for one to finish.", requestId, undefined, 429);
@@ -98,70 +93,91 @@ export async function POST(req: Request) {
   );
   if (!quota.ok) return apiError(quota.code, quota.message, requestId);
 
+  let rollbackIpLimit: (() => Promise<void>) | null = null;
+  if (quotas.planId === "free") {
+    const ipLimit = await checkDailyFreeIpLimit(req, 5, auth.user.email);
+    if (!ipLimit.ok) return ipLimit.response;
+    rollbackIpLimit = ipLimit.rollback;
+  }
+
   const jobId = randomUUID();
   const d1Configured = (await getD1()) !== null;
-  if (d1Configured) {
-    await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
+  try {
+    if (d1Configured) {
+      await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
+    }
+    await reserveQuota({ userId: auth.user.id, jobId, mode, pages: pagesToCharge });
+  } catch {
+    await rollbackIpLimit?.().catch(() => {});
+    return apiError("INTERNAL", "Could not start upload. Please retry.", requestId);
   }
-  await reserveQuota({ userId: auth.user.id, jobId, mode, pages: pagesToCharge });
 
   const key = storageKey(auth.user.id, jobId, "source.pdf");
   try {
     const r2Cap = await checkR2FreeTierCap();
     if (!r2Cap.ok) {
       await refundQuota({ jobId }).catch(() => {});
+      await rollbackIpLimit?.().catch(() => {});
       return apiError("INTERNAL", "Storage capacity temporarily full. Please try again shortly.", requestId, undefined, 503);
     }
     await (await getStorageAsync()).put(key, bytes, { contentType: "application/pdf" });
   } catch (e) {
     await refundQuota({ jobId }).catch(() => {});
+    await rollbackIpLimit?.().catch(() => {});
     logEvent(ctx, "upload_store_failed", {});
     return apiError("INTERNAL", "Could not store the upload. Please retry.", requestId);
   }
 
   const store = await getJobStore();
 
-  const createdRes = await store.create({
-    id: jobId,
-    userId: auth.user.id,
-    sourceFileId: key,
-    mode,
-    pageRange: typeof pageRange === "string" && pageRange ? pageRange : null,
-    idempotencyKey: typeof idempotencyKey === "string" && idempotencyKey ? idempotencyKey : randomUUID(),
-  });
+  try {
+    const createdRes = await store.create({
+      id: jobId,
+      userId: auth.user.id,
+      sourceFileId: key,
+      mode,
+      pageRange: typeof pageRange === "string" && pageRange ? pageRange : null,
+      idempotencyKey: typeof idempotencyKey === "string" && idempotencyKey ? idempotencyKey : randomUUID(),
+    });
 
-  if ("created" in createdRes && !createdRes.created) {
-    await refundQuota({ jobId }).catch(() => {});
-    return Response.json({ apiVersion: API_VERSION, job: toSnapshot(createdRes.job), pages }, { status: 200 });
-  }
+    if ("created" in createdRes && !createdRes.created) {
+      await refundQuota({ jobId }).catch(() => {});
+      await rollbackIpLimit?.().catch(() => {});
+      return Response.json({ apiVersion: API_VERSION, job: toSnapshot(createdRes.job), pages }, { status: 200 });
+    }
 
-  const job = createdRes.job;
-  if (d1Configured) {
-    await insertArtifact({
+    const job = createdRes.job;
+    if (d1Configured) {
+      await insertArtifact({
+        jobId: job.id,
+        userId: auth.user.id,
+        kind: "source",
+        storageKey: key,
+        contentType: "application/pdf",
+        sizeBytes: bytes.length,
+      });
+    }
+
+    await store.transition(job.id, "validating");
+    await store.transition(job.id, "queued");
+    logEvent(ctx, "job_created", { jobId: job.id, mode, pages });
+
+    await dispatchConversion({
       jobId: job.id,
       userId: auth.user.id,
-      kind: "source",
-      storageKey: key,
-      contentType: "application/pdf",
-      sizeBytes: bytes.length,
+      sourceKey: key,
+      origin: new URL(req.url).origin,
+      firstPage,
+      lastPage,
     });
+
+    return Response.json(
+      { apiVersion: API_VERSION, job: toSnapshot(job), pages },
+      { status: 201 },
+    );
+  } catch {
+    await refundQuota({ jobId }).catch(() => {});
+    await rollbackIpLimit?.().catch(() => {});
+    return apiError("INTERNAL", "Could not queue conversion. Please retry.", requestId);
   }
-
-  await store.transition(job.id, "validating");
-  await store.transition(job.id, "queued");
-  logEvent(ctx, "job_created", { jobId: job.id, mode, pages });
-
-  await dispatchConversion({
-    jobId: job.id,
-    userId: auth.user.id,
-    sourceKey: key,
-    origin: new URL(req.url).origin,
-    firstPage,
-    lastPage,
-  });
-
-  return Response.json(
-    { apiVersion: API_VERSION, job: toSnapshot(job), pages },
-    { status: 201 },
-  );
 }

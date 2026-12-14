@@ -61,7 +61,24 @@ export function clientIdentity(req: Request, userId?: string): string {
   return `ip:${ip}`;
 }
 
-export async function checkDailyFreeIpLimit(req: Request, maxPerDay = 5): Promise<{ ok: true } | { ok: false; response: NextResponse }> {
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const allowlist = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return allowlist.includes(email.trim().toLowerCase());
+}
+
+export async function checkDailyFreeIpLimit(
+  req: Request,
+  maxPerDay = 5,
+  userEmail?: string | null,
+): Promise<{ ok: true; rollback: () => Promise<void> } | { ok: false; response: NextResponse }> {
+  const noop = async () => {};
+  if (isAdminEmail(userEmail)) {
+    return { ok: true, rollback: noop };
+  }
   const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const msgUint8 = new TextEncoder().encode(ip);
   const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
@@ -69,19 +86,26 @@ export async function checkDailyFreeIpLimit(req: Request, maxPerDay = 5): Promis
   const ipHash = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
   const day = new Date().toISOString().slice(0, 10);
   const db = await getD1();
-  if (!db) return { ok: true };
+  if (!db) return { ok: true, rollback: noop };
   const stmt = db.prepare(
     "INSERT INTO ip_daily_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT(ip_hash, day) DO UPDATE SET count = count + 1 RETURNING count"
   );
   const result = await stmt.bind(ipHash, day).first<{ count: number }>();
   const count = result?.count ?? 1;
+  const rollback = async () => {
+    await db
+      .prepare("UPDATE ip_daily_limits SET count = MAX(0, count - 1) WHERE ip_hash = ? AND day = ?")
+      .bind(ipHash, day)
+      .run();
+  };
   if (count > maxPerDay) {
+    await rollback().catch(() => {});
     return {
       ok: false,
       response: apiError("RATE_LIMITED", "Daily free upload limit reached for this network.", newRequestId(), undefined, 429),
     };
   }
-  return { ok: true };
+  return { ok: true, rollback };
 }
 
 /** Phase 3 resolves the real tier from subscriptions; scaffold assumes free for authed users. */
