@@ -5,7 +5,7 @@ import { startRequest, logEvent } from "@mathpipe/observability";
 import { getJobStore, requireUser, checkLimit, apiError } from "@/lib/api";
 import { getObjectStorage } from "@/lib/storage";
 import { storageKey } from "@mathpipe/storage";
-import { resolveQuotas, authorizeConversion, authorizeFileSize, countActiveJobs, reserveQuota, refundQuota } from "@/lib/quotas";
+import { resolveQuotas, authorizeConversion, authorizeFileSize, countActiveJobs, reserveQuota, refundQuota, checkR2FreeTierCap } from "@/lib/quotas";
 import { inspectPdf, looksLikePdf, countPdfPages } from "@/lib/pdf";
 import { getD1, requireD1 } from "@/lib/d1";
 import { ensureProfileD1 } from "@mathpipe/db";
@@ -103,6 +103,11 @@ export async function POST(req: Request) {
 
   const key = storageKey(auth.user.id, jobId, "source.pdf");
   try {
+    const r2Cap = await checkR2FreeTierCap();
+    if (!r2Cap.ok) {
+      await refundQuota({ jobId }).catch(() => {});
+      return apiError("INTERNAL", "Storage capacity temporarily full. Please try again shortly.", requestId, undefined, 503);
+    }
     await getObjectStorage().put(key, bytes, { contentType: "application/pdf" });
   } catch (e) {
     await refundQuota({ jobId }).catch(() => {});

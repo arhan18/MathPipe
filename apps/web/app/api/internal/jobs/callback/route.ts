@@ -4,6 +4,7 @@ import { getD1, newId } from "@/lib/d1";
 import { insertArtifact } from "@/lib/repo";
 import { outputKey, DOCX_TYPE } from "@/lib/dispatch";
 import { settleQuota, refundQuota } from "@/lib/quotas";
+import { getObjectStorage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,14 @@ async function walkTo(
     reached = moved.state;
   }
   return reached;
+}
+
+async function cleanupSource(jobId: string, sourceFileId: string) {
+  await getObjectStorage().delete(sourceFileId).catch(() => {});
+  const db = await getD1();
+  if (db) {
+    await db.prepare("UPDATE conversion_artifacts SET deleted_at = ? WHERE job_id = ? AND kind = 'source' AND deleted_at IS NULL").bind(new Date().toISOString(), jobId).run().catch(() => {});
+  }
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -138,6 +147,8 @@ export async function POST(req: Request): Promise<Response> {
         .run();
     }
 
+    await cleanupSource(job.id, job.sourceFileId);
+
     return Response.json({ ok: true });
   }
 
@@ -146,6 +157,7 @@ export async function POST(req: Request): Promise<Response> {
       errorCodeValue === "file_too_large" ? "FILE_TOO_LARGE" : "PROCESSING_FAILED";
     await store.transition(job.id, "failed", { errorCode, retryable: false });
     await refundQuota({ jobId: job.id });
+    await cleanupSource(job.id, job.sourceFileId);
     return Response.json({ ok: true });
   }
 

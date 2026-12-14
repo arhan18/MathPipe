@@ -95,4 +95,34 @@ export async function refundQuota(input: { jobId: string }): Promise<void> {
     .run();
 }
 
+export async function checkR2FreeTierCap(): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const MAX_R2_ACTIVE_BYTES = 8 * 1024 * 1024 * 1024;
+  const MAX_R2_MONTHLY_UPLOADS = 200_000;
+
+  const d1 = await getD1();
+  if (!d1) return { ok: true };
+
+  try {
+    const bytesRow = await d1
+      .prepare(
+        "SELECT COALESCE(SUM(size_bytes), 0) AS bytes FROM conversion_artifacts WHERE deleted_at IS NULL AND created_at >= datetime('now', '-24 hours')"
+      )
+      .first<{ bytes: number }>();
+
+    const cntRow = await d1
+      .prepare(
+        "SELECT COUNT(*) AS cnt FROM conversion_artifacts WHERE created_at >= datetime('now', 'start of month')"
+      )
+      .first<{ cnt: number }>();
+
+    if ((bytesRow?.bytes ?? 0) >= MAX_R2_ACTIVE_BYTES || (cntRow?.cnt ?? 0) >= MAX_R2_MONTHLY_UPLOADS) {
+      return { ok: false, reason: "free_tier_cap" };
+    }
+
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: "cap_check_failed" };
+  }
+}
+
 export { authorizeConversion, authorizeFileSize, deriveBalance };
