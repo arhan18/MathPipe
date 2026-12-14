@@ -194,6 +194,27 @@ input, select, textarea {
   transform: none;
 }
 
+.border-white\/5,
+.border-white\/10,
+.border-white\/15,
+.border-white\/20,
+.border-white\/25 {
+  border-color: #D1D5DB;
+}
+
+.cobalt-shift-bg .border-white\/15 {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.hover\:border-white\/25:hover,
+.hover\:border-white\/40:hover {
+  border-color: var(--color-ink-3);
+}
+
+.divide-white\/10 > :not(:last-child) {
+  border-color: var(--color-line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
