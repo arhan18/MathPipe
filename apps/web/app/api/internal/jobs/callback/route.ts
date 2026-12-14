@@ -4,7 +4,7 @@ import { getD1, newId } from "@/lib/d1";
 import { insertArtifact } from "@/lib/repo";
 import { outputKey, DOCX_TYPE } from "@/lib/dispatch";
 import { settleQuota, refundQuota } from "@/lib/quotas";
-import { getObjectStorage } from "@/lib/storage";
+import { getStorageAsync } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +57,7 @@ async function walkTo(
 }
 
 async function cleanupSource(jobId: string, sourceFileId: string) {
-  await getObjectStorage().delete(sourceFileId).catch(() => {});
+  await (await getStorageAsync()).delete(sourceFileId).catch(() => {});
   const db = await getD1();
   if (db) {
     await db.prepare("UPDATE conversion_artifacts SET deleted_at = ? WHERE job_id = ? AND kind = 'source' AND deleted_at IS NULL").bind(new Date().toISOString(), jobId).run().catch(() => {});
