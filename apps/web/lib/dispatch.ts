@@ -1,4 +1,5 @@
 import { R2Storage, isR2Configured, storageKey } from "@mathpipe/storage";
+import { getR2Binding, buildSignedFileUrl } from "@/lib/r2-binding";
 
 export const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -16,22 +17,33 @@ export async function dispatchConversion(input: {
 }): Promise<boolean> {
   const startUrl = process.env.MODAL_START_URL;
   const token = process.env.CONVERTER_TOKEN;
+  const r2S3 = isR2Configured();
+  const r2Binding = r2S3 ? null : await getR2Binding();
+  const callbackSecret = process.env.CALLBACK_SECRET ?? "";
 
-  if (!startUrl || !token || !isR2Configured()) {
+  if (!startUrl || !token || (!r2S3 && (!r2Binding || !callbackSecret))) {
     return false;
   }
 
   try {
-    const r2 = new R2Storage();
-    const pdfUrl = await r2.presignedDownloadUrl(input.sourceKey, 3600);
-    const uploadUrl = await r2.presignedUploadUrl(
-      outputKey(input.userId, input.jobId),
-      DOCX_TYPE,
-      7200,
-    );
-
     const base = (process.env.PUBLIC_APP_URL || input.origin).replace(/\/$/, "");
     const callbackUrl = `${base}/api/internal/jobs/callback`;
+
+    let pdfUrl: string;
+    let uploadUrl: string;
+
+    if (r2S3) {
+      const r2 = new R2Storage();
+      pdfUrl = await r2.presignedDownloadUrl(input.sourceKey, 3600);
+      uploadUrl = await r2.presignedUploadUrl(
+        outputKey(input.userId, input.jobId),
+        DOCX_TYPE,
+        7200,
+      );
+    } else {
+      pdfUrl = await buildSignedFileUrl(base, input.jobId, "source", 3600, callbackSecret);
+      uploadUrl = await buildSignedFileUrl(base, input.jobId, "output", 7200, callbackSecret);
+    }
 
     const response = await fetch(startUrl, {
       method: "POST",
