@@ -99,6 +99,10 @@ export async function POST(req: Request) {
   if (!quota.ok) return apiError(quota.code, quota.message, requestId);
 
   const jobId = randomUUID();
+  const d1Configured = (await getD1()) !== null;
+  if (d1Configured) {
+    await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
+  }
   await reserveQuota({ userId: auth.user.id, jobId, mode, pages: pagesToCharge });
 
   const key = storageKey(auth.user.id, jobId, "source.pdf");
@@ -116,10 +120,6 @@ export async function POST(req: Request) {
   }
 
   const store = await getJobStore();
-  const d1Configured = (await getD1()) !== null;
-  if (d1Configured) {
-    await ensureProfileD1(await requireD1(), auth.user.id, auth.user.email);
-  }
 
   const createdRes = await store.create({
     id: jobId,
