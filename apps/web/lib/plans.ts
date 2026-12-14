@@ -1,13 +1,10 @@
 import type { PricingTier } from "@/components/ui/pricing-cards";
 
-// Draft quotas per PRD §29 + architecture §25. Quotas are config, not promises.
-// Prices are display data only: checkout grants entitlements from verified
-// webhooks, never from the number rendered here.
-
 export interface RegionPrices {
   symbol: string;
   currency: string;
   locale: string;
+  single: number;
   pro: number;
   power: number;
   business: number;
@@ -17,15 +14,22 @@ const DEFAULT_PRICES: RegionPrices = {
   symbol: "$",
   currency: "USD",
   locale: "en-US",
-  pro: 12,
-  power: 29,
-  business: 99,
+  single: 2,
+  pro: 5,
+  power: 12,
+  business: 49,
 };
 
-// Purchasing-power pricing. Same limits as the default tier; nothing else
-// changes. Keep this list small and intentional until real sales data exists.
 const REGION_PRICES: Record<string, RegionPrices> = {
-  IN: { symbol: "₹", currency: "INR", locale: "en-IN", pro: 199, power: 499, business: 1499 },
+  IN: {
+    symbol: "₹",
+    currency: "INR",
+    locale: "en-IN",
+    single: 99,
+    pro: 199,
+    power: 499,
+    business: 1499,
+  },
 };
 
 export function pricesForCountry(country: string): RegionPrices {
@@ -41,14 +45,25 @@ export function tiersForCountry(country: string): PricingTier[] {
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
       interval: "forever",
-      description: "Try the magic on a real document.",
+      description: "10 pages / month, no card",
       features: [
-        { name: "10 pages / month", included: true },
-        { name: "Standard conversion", included: true },
-        { name: "Native editable equations", included: true },
-        { name: "Batch conversion", included: false },
+        { name: "Native Word OMML equations", included: true },
+        { name: "Auto-deleted in 7 days", included: true },
       ],
       cta: { text: "Convert free", href: "/convert" },
+    },
+    {
+      name: "Single PDF Pack",
+      price: prices.single,
+      priceSymbol: prices.symbol,
+      priceLocale: prices.locale,
+      interval: "one-time",
+      description: "1 PDF up to 50 pages",
+      features: [
+        { name: "No subscription", included: true },
+        { name: "Native OMML + tables + figures", included: true },
+      ],
+      cta: { text: "Buy Single Pack", href: "/signup" },
     },
     {
       name: "Pro",
@@ -56,13 +71,11 @@ export function tiersForCountry(country: string): PricingTier[] {
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
       interval: "monthly",
-      description: "For teachers, tutors and students.",
+      description: "1,000 pages / month",
       highlight: true,
       features: [
-        { name: "500 pages / month", included: true },
-        { name: "Priority processing", included: true },
-        { name: "Conversion history", included: true },
-        { name: "Batch conversion", included: false },
+        { name: "100 AI verification credits / month", included: true },
+        { name: "Priority processing & history", included: true },
       ],
       cta: { text: "Go Pro", href: "/signup" },
     },
@@ -72,27 +85,12 @@ export function tiersForCountry(country: string): PricingTier[] {
       priceSymbol: prices.symbol,
       priceLocale: prices.locale,
       interval: "monthly",
-      description: "For heavy educators and creators.",
+      description: "3,000 pages / month",
       features: [
-        { name: "1,500 pages / month", included: true },
-        { name: "Priority processing", included: true },
+        { name: "300 AI verification credits / month", included: true },
         { name: "Batch conversion", included: true },
       ],
       cta: { text: "Go Power", href: "/signup" },
-    },
-    {
-      name: "Business",
-      price: prices.business,
-      priceSymbol: prices.symbol,
-      priceLocale: prices.locale,
-      interval: "monthly",
-      description: "For publishers, EdTech and teams.",
-      features: [
-        { name: "5,000+ pages / month", included: true },
-        { name: "Batch conversion", included: true },
-        { name: "Dedicated support", included: true },
-      ],
-      cta: { text: "Contact sales", href: "/contact" },
     },
   ];
 }

@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { Sigma, Grid3x3, Table2, Images, Columns2, ListOrdered, Upload, FileText } from "lucide-react";
-import { Highlight } from "@/components/site/Highlight";
-import { HandNote } from "@/components/site/HandNote";
+import { Sigma, Grid3x3, Table2, Images, Columns2, ListOrdered, FileText } from "lucide-react";
 import { BrowserFrame } from "@/components/site/BrowserFrame";
 import { BeforeAfter } from "@/components/site/MathSpecimen";
 import { Section, StatCard, FeatureCard, Faq } from "@/components/site/blocks";
@@ -26,28 +24,16 @@ export default async function HomePage() {
       <SoftwareAppJsonLd />
       
       <section className="relative mx-auto max-w-[1160px] px-6 pt-12 pb-10 lg:px-12 lg:pt-20 text-left sm:text-center">
-        <h1 className="text-[clamp(2.125rem,1.2rem+4vw,4rem)] leading-[1.04] tracking-[-0.03em] font-extrabold">
-          Turn math PDFs into <br className="hidden sm:inline" />
-          <Highlight>editable Word docs</Highlight>
-        </h1>
+        <h1 className="text-[clamp(2.125rem,1.2rem+4vw,3.75rem)] leading-[1.06] tracking-[-0.03em] font-extrabold text-ink">Convert Math PDFs to Editable Word Docs</h1>
         <p className="lead mt-5 sm:mx-auto max-w-[620px] text-[1.1875rem] leading-[1.55] text-ink-2">
           Equations become real Word equations you can click and change. Tables, graphs and two-column layouts survive the trip.
         </p>
         
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link href="/convert" aria-label="Choose a PDF to convert" className="inline-flex min-h-12 items-center justify-center gap-3 rounded-[10px] bg-ink px-5 font-mono text-[0.9375rem] text-pill-fg hover:bg-ink-2">
-            <FileText aria-hidden className="h-4 w-4" />
-            <span>choose-a-file.pdf</span>
-            <Upload aria-hidden className="h-4 w-4" />
-          </Link>
-          <Link href="/convert" className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-forest px-6 font-semibold text-white shadow-btn hover:bg-forest-700">
-            Convert a PDF free →
-          </Link>
+          <Link href="/convert" className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-forest px-6 font-semibold text-white hover:bg-forest-700">Convert a PDF free →</Link>
+          <a href="/sample-mathpipe-output.docx" download className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-line bg-card px-5 font-medium text-ink hover:bg-paper-2"><FileText aria-hidden className="h-4 w-4" /><span>Download sample .docx</span></a>
         </div>
-        <p className="mt-4 text-sm font-medium text-ink-3">Free: 10 pages a month · Word equations, not images</p>
-
-        <HandNote className="absolute right-6 top-16 hidden lg:inline-flex" rotate={6} arrow="down-left">real equations, not images</HandNote>
-        <HandNote className="absolute left-8 bottom-0 hidden lg:inline-flex" rotate={-6} arrow="down-right">try it, it's real</HandNote>
+        <p className="mt-4 text-sm font-medium text-ink-3">Native Word OMML · Auto-deleted in 7 days · Zero model training · Free re-run if equations break</p>
       </section>
 
       <div className="mx-auto max-w-[1060px] px-6 lg:px-12">
@@ -55,9 +41,9 @@ export default async function HomePage() {
           <BeforeAfter />
         </BrowserFrame>
         <div className="mt-6 grid grid-cols-3 gap-3 sm:mx-auto sm:max-w-md">
-          <StatCard label="Equations" value="42" />
-          <StatCard label="Tables" value="6" />
-          <StatCard label="Pages" value="12" />
+          <StatCard label="Equations" value="42" sample />
+          <StatCard label="Tables" value="6" sample />
+          <StatCard label="Pages" value="12" sample />
         </div>
       </div>
 
@@ -78,17 +64,17 @@ export default async function HomePage() {
         <h2 className="text-[clamp(2rem,1.5rem+2vw,3rem)] leading-[1.08] tracking-[-0.025em] font-extrabold">How it works</h2>
         <ol className="mt-10 grid gap-5 md:grid-cols-3">
           <li className="rounded-[14px] border border-line bg-card p-6 shadow-card">
-            <span className="font-hand text-3xl text-pen" aria-hidden>1</span>
+            <span className="font-mono text-xs font-semibold text-forest" aria-hidden>01</span>
             <h3 className="font-display text-[1.375rem] font-bold mt-2">Drop your PDF</h3>
             <p className="mt-2 text-ink-2">Drag in a math-heavy PDF. We check pages and size straight away.</p>
           </li>
           <li className="rounded-[14px] border border-line bg-card p-6 shadow-card">
-            <span className="font-hand text-3xl text-pen" aria-hidden>2</span>
+            <span className="font-mono text-xs font-semibold text-forest" aria-hidden>02</span>
             <h3 className="font-display text-[1.375rem] font-bold mt-2">We rebuild it</h3>
             <p className="mt-2 text-ink-2">Equations, tables and figures are rebuilt as native Word parts.</p>
           </li>
           <li className="rounded-[14px] border border-line bg-card p-6 shadow-card">
-            <span className="font-hand text-3xl text-pen" aria-hidden>3</span>
+            <span className="font-mono text-xs font-semibold text-forest" aria-hidden>03</span>
             <h3 className="font-display text-[1.375rem] font-bold mt-2">Download .docx</h3>
             <p className="mt-2 text-ink-2">Open it in Word or Google Docs and edit any equation.</p>
           </li>

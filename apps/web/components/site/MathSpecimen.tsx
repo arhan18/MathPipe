@@ -66,7 +66,7 @@ export function BeforeAfter(): React.JSX.Element {
   return (
     <>
       <div className="grid gap-6 p-6 lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:p-10">
-        <div className="rounded-[10px] bg-card p-5">
+        <div className="rounded-[10px] border border-line bg-card p-5">
           <p className="mb-3 font-mono text-xs text-ink-3">PDF</p>
           <QuadraticFormula />
           <div className="mt-4 flex flex-wrap items-center gap-6">
@@ -74,15 +74,15 @@ export function BeforeAfter(): React.JSX.Element {
             <SampleTable />
           </div>
         </div>
-        <span className="self-center justify-self-center rounded-full bg-lime px-3 py-1 font-mono text-xs font-semibold text-ink">
+        <span className="self-center justify-self-center rounded-full bg-badge-bg px-3 py-1 font-mono text-xs font-semibold text-forest border border-line">
           OMML
         </span>
-        <div className="rounded-[10px] bg-card p-5">
+        <div className="rounded-[10px] border border-line bg-card p-5">
           <p className="mb-3 font-mono text-xs text-ink-3">Word</p>
-          <div className="relative inline-block rounded-[2px] px-2 py-1 outline outline-1 outline-pen">
+          <div className="relative inline-block rounded-[2px] px-2 py-1 outline outline-1 outline-forest border border-forest">
             <QuadraticFormula />
             {HANDLES.map((pos) => (
-              <span key={pos} aria-hidden="true" className={cn("absolute h-2 w-2 border border-pen bg-card", pos)} />
+              <span key={pos} aria-hidden="true" className={cn("absolute h-2 w-2 border border-forest bg-card", pos)} />
             ))}
             <span aria-hidden="true" className="absolute right-3 top-1/2 h-7 w-px -translate-y-1/2 bg-ink motion-safe:animate-pulse" />
           </div>
