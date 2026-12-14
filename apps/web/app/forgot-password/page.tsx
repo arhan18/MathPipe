@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
+    const appUrl = window.location.origin;
     const { error: sendError } = await supabaseBrowser().auth.resetPasswordForEmail(email, {
       redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
     });
@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-6 py-16">
+    <div className="mx-auto max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-sm">
       <h1 className="font-display text-4xl">Reset password</h1>
       <p className="mt-2 text-neutral-400">
         We send a one-time link. It expires shortly after it is issued.
@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
             <input
               type="email" required autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/15 bg-ink-soft px-4 py-3 outline-none focus:border-accent"
+              className="mt-1 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 py-3 text-[#111827] outline-none focus:border-accent"
             />
           </label>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}

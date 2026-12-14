@@ -14,10 +14,34 @@ export default function ResetPasswordPage() {
   const [hasSession, setHasSession] = useState<boolean | null>(null);
 
   useEffect(() => {
-    supabaseBrowser()
-      .auth.getUser()
-      .then(({ data }) => setHasSession(Boolean(data.user)))
-      .catch(() => setHasSession(false));
+    const supabase = supabaseBrowser();
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || session) setHasSession(true);
+    });
+
+    (async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get("code");
+        const tokenHash = params.get("token_hash");
+        const type = params.get("type");
+
+        if (code) {
+          await supabase.auth.exchangeCodeForSession(code);
+        } else if (tokenHash && type === "recovery") {
+          await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        }
+
+        const { data } = await supabase.auth.getSession();
+        setHasSession(Boolean(data.session));
+      } catch {
+        setHasSession(false);
+      }
+    })();
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -49,7 +73,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-6 py-16">
+    <div className="mx-auto max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-sm">
       <h1 className="font-display text-4xl">Set a new password</h1>
       <form onSubmit={submit} className="mt-8 space-y-4">
         <label className="block">
@@ -57,7 +81,7 @@ export default function ResetPasswordPage() {
           <input
             type="password" required minLength={8} autoComplete="new-password" value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-white/15 bg-ink-soft px-4 py-3 outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 py-3 text-[#111827] outline-none focus:border-accent"
           />
         </label>
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}

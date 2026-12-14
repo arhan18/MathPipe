@@ -3,6 +3,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getD1 } from "@/lib/d1";
 import { ensureProfileD1 } from "@mathpipe/db";
 
+type OtpType = "recovery" | "signup" | "magiclink" | "email" | "invite";
+
+const OTP_TYPES: readonly OtpType[] = [
+  "recovery",
+  "signup",
+  "magiclink",
+  "email",
+  "invite",
+];
+
+function isOtpType(value: string | null): value is OtpType {
+  return value !== null && OTP_TYPES.includes(value as OtpType);
+}
+
 /** Only allow same-site relative paths as a post-login destination. */
 function safeNext(value: string | null): string {
   if (!value) return "/dashboard";
@@ -15,14 +29,25 @@ function loginUrl(origin: string, message: string): URL {
 }
 
 /**
- * PKCE callback for email confirmation, magic links, password recovery and
- * OAuth. Supabase redirects here with a one-time `code`, which must be
- * exchanged for a session and written to cookies on the response.
+ * PKCE/OTP callback for email confirmation, magic links, password recovery and
+ * OAuth. Supabase redirects here with either a one-time `code` or a
+ * `token_hash` plus `type`, which must be exchanged/verified and written to
+ * cookies on the response.
  */
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = safeNext(url.searchParams.get("next"));
+  const tokenHash = url.searchParams.get("token_hash");
+  const otpType = isOtpType(url.searchParams.get("type"))
+    ? url.searchParams.get("type")
+    : null;
+
+  let nextParam = url.searchParams.get("next");
+  if (otpType === "recovery" && !nextParam) {
+    nextParam = "/reset-password";
+  }
+  const next = safeNext(nextParam);
+
   const providerError =
     url.searchParams.get("error_description") ?? url.searchParams.get("error");
 
@@ -31,7 +56,7 @@ export async function GET(request: NextRequest) {
       loginUrl(url.origin, "That link is invalid or has expired. Sign in to request a new one."),
     );
   }
-  if (!code) {
+  if (!code && !(tokenHash && otpType)) {
     return NextResponse.redirect(
       loginUrl(url.origin, "Missing confirmation code. Open the link from your email again."),
     );
@@ -53,7 +78,13 @@ export async function GET(request: NextRequest) {
     },
   );
 
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = code
+    ? await supabase.auth.exchangeCodeForSession(code)
+    : await supabase.auth.verifyOtp({
+        token_hash: tokenHash!,
+        type: otpType!,
+      });
+
   if (error) {
     return NextResponse.redirect(
       loginUrl(url.origin, "Could not complete sign in. The link may have expired."),
