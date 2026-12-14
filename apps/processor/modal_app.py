@@ -9,13 +9,16 @@ import os
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import modal
+from fastapi.responses import JSONResponse
 
 MODEL_ID = "zai-org/GLM-OCR"
 APP_NAME = "mathpipe-converter"
 MAX_PDF_BYTES = 100 * 1024 * 1024
+MAX_PAGES_PER_JOB = 100
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
@@ -92,7 +95,42 @@ def _tiny_png() -> bytes:
     return buf.getvalue()
 
 
-@app.cls(gpu="L4", secrets=[secret], timeout=3600, scaledown_window=120, max_containers=3)
+def validate_job_urls(
+    pdf_url: str,
+    upload_url: str,
+    callback_url: str,
+    allowed_callback_hosts: set[str] | None = None,
+) -> bool:
+    if allowed_callback_hosts is None:
+        allowed_callback_hosts = set(
+            h.strip().lower()
+            for h in os.environ.get("ALLOWED_CALLBACK_HOSTS", "mathpipe.com,mathpipe.arhanahmad.com").split(",")
+            if h.strip()
+        )
+
+    pdf_parsed = urllib.parse.urlparse(pdf_url)
+    upload_parsed = urllib.parse.urlparse(upload_url)
+    callback_parsed = urllib.parse.urlparse(callback_url)
+
+    if pdf_parsed.scheme != "https":
+        return False
+    if not pdf_parsed.hostname or not pdf_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+        return False
+
+    if upload_parsed.scheme != "https":
+        return False
+    if not upload_parsed.hostname or not upload_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+        return False
+
+    if callback_parsed.scheme != "https":
+        return False
+    if not callback_parsed.hostname or callback_parsed.hostname.lower() not in allowed_callback_hosts:
+        return False
+
+    return True
+
+
+@app.cls(gpu="T4", secrets=[secret], timeout=300, scaledown_window=30, max_containers=3)
 class Converter:
     @modal.enter()
     def load(self) -> None:
@@ -123,11 +161,16 @@ class Converter:
 
             from src.ocr.pipeline import convert_pdf_ocr
 
+            first_page = max(1, int(job.get("first_page", 1)))
+            req_last = job.get("last_page")
+            max_last = first_page + MAX_PAGES_PER_JOB - 1
+            last_page = min(int(req_last), max_last) if req_last is not None else max_last
+
             docx_bytes, report = convert_pdf_ocr(
                 tmp_path,
                 backend=self.backend,
-                first_page=job.get("first_page", 1),
-                last_page=job.get("last_page"),
+                first_page=first_page,
+                last_page=last_page,
             )
             _http("PUT", job["upload_url"], docx_bytes, {"Content-Type": DOCX_CONTENT_TYPE})
 
@@ -157,16 +200,16 @@ class Converter:
 def start(request_body: dict) -> dict:
     token = request_body.get("token")
     if not isinstance(token, str) or not hmac.compare_digest(token, os.environ["CONVERTER_TOKEN"]):
-        return {"ok": False, "error": "unauthorized"}
+        return JSONResponse({"ok": False, "error": "unauthorized"}, status_code=403)
 
     job_id = request_body.get("job_id")
     pdf_url = request_body.get("pdf_url")
     upload_url = request_body.get("upload_url")
     callback_url = request_body.get("callback_url")
     if not all(isinstance(v, str) and v for v in (job_id, pdf_url, upload_url, callback_url)):
-        return {"ok": False, "error": "bad_request"}
-    if not all(u.startswith("https://") for u in (pdf_url, upload_url, callback_url)):
-        return {"ok": False, "error": "bad_request"}
+        return JSONResponse({"ok": False, "error": "bad_request"}, status_code=400)
+    if not validate_job_urls(pdf_url, upload_url, callback_url):
+        return JSONResponse({"ok": False, "error": "bad_request"}, status_code=400)
 
     job = {k: v for k, v in request_body.items() if k != "token"}
     call = Converter().convert.spawn(job)

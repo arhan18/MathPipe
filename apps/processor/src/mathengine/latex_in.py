@@ -129,11 +129,15 @@ class Parser:
             return {"type": "accent", "kind": "vec", "child": self._atom()}
         if cmd == "left":
             left = self._eat()
+            if left in ("\\{", "\\lbrace"):
+                left = "{"
             inner = self._expr(["\\right"])
             if self._peek() != "\\right":
                 raise LatexParseError("Missing right")
             self._eat()
             right = self._eat()
+            if right in ("\\}", "\\rbrace"):
+                right = "}"
             return fence(left, right, inner)
         if cmd == "begin":
             return self._env()
@@ -274,6 +278,4 @@ class Parser:
 
 
 def parse_latex(src: str) -> dict:
-    if not src.strip():
-        raise LatexParseError("Empty")
     return Parser(src).parse()

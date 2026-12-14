@@ -104,10 +104,11 @@ class TransformersBackend:
 
         if self._model is None or self._processor is None:
             self._processor = AutoProcessor.from_pretrained(self._model_id)
+            dtype = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else torch.float16
             self._model = GlmOcrForConditionalGeneration.from_pretrained(
                 self._model_id,
                 device_map="auto",
-                torch_dtype=torch.bfloat16,
+                torch_dtype=dtype,
             )
 
         image = Image.open(io.BytesIO(png)).convert("RGB")

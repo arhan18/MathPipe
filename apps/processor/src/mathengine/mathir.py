@@ -14,9 +14,8 @@ from functools import lru_cache
 SCHEMA_VERSION = "1.0"
 
 _SCHEMA_PATHS = [
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "packages",
-                 "document-model", "schemas", "mathir", "v1", "math-ir.schema.json"),
-    "/Volumes/Arhan/MathPipe/math-pdf-to-word/packages/document-model/schemas/mathir/v1/math-ir.schema.json",
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "packages", "document-model", "schemas", "mathir", "v1", "math-ir.schema.json"),
+    "/Volumes/Arhan/Antigravity/mathpipe/packages/document-model/schemas/mathir/v1/math-ir.schema.json",
 ]
 
 

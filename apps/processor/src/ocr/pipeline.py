@@ -11,7 +11,10 @@ from ..word.md_docx import build_docx_from_pages
 from .engine import TEXT_PROMPT, OcrBackend
 from .figure_finder import find_figures
 from .md_blocks import parse_markdown
-from .page_slices import page_slices
+from .page_slices import Slice, page_slices
+
+MAX_RENDER_DIM = 2500
+MAX_OCR_CALLS_PER_PAGE = 8
 
 
 def convert_pdf_ocr(
@@ -44,17 +47,22 @@ def convert_pdf_ocr(
                 w, h = page.get_size()
                 if first_width_pt is None:
                     first_width_pt = float(w)
-                img = page.render(scale=scale).to_pil().convert("RGB")
+                effective_scale = min(scale, MAX_RENDER_DIM / max(w, h, 1.0))
+                img = page.render(scale=effective_scale).to_pil().convert("RGB")
                 img_w, img_h = img.size
                 items: list[dict] = []
                 md_parts: list[str] = []
 
-                for sl in page_slices(w, h, figures.get(p, [])):
+                slices = page_slices(w, h, figures.get(p, []))
+                if sum(1 for s in slices if s.kind == "text") > MAX_OCR_CALLS_PER_PAGE:
+                    slices = [Slice("text", (0.0, 0.0, float(w), float(h)))]
+
+                for sl in slices:
                     x0, top, x1, bottom = sl.box
-                    px0 = max(0, min(img_w, int(x0 * scale)))
-                    ptop = max(0, min(img_h, int(top * scale)))
-                    px1 = max(0, min(img_w, int(x1 * scale)))
-                    pbot = max(0, min(img_h, int(bottom * scale)))
+                    px0 = max(0, min(img_w, int(x0 * effective_scale)))
+                    ptop = max(0, min(img_h, int(top * effective_scale)))
+                    px1 = max(0, min(img_w, int(x1 * effective_scale)))
+                    pbot = max(0, min(img_h, int(bottom * effective_scale)))
                     if px1 - px0 < 4 or pbot - ptop < 4:
                         continue
 
