@@ -64,7 +64,8 @@ def _http(
     headers: dict[str, str] | None = None,
     timeout: int = 120,
 ) -> bytes:
-    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    hdrs = {"User-Agent": "MathPipe-Worker/1.0", **(headers or {})}
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read()
