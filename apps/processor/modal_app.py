@@ -32,6 +32,7 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install(
         "torch==2.6.0",
+        "torchvision==0.21.0",
         "transformers>=4.57",
         "accelerate",
         "huggingface_hub",
@@ -114,12 +115,18 @@ def validate_job_urls(
 
     if pdf_parsed.scheme != "https":
         return False
-    if not pdf_parsed.hostname or not pdf_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+    if not pdf_parsed.hostname or (
+        not pdf_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com")
+        and pdf_parsed.hostname.lower() not in allowed_callback_hosts
+    ):
         return False
 
     if upload_parsed.scheme != "https":
         return False
-    if not upload_parsed.hostname or not upload_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+    if not upload_parsed.hostname or (
+        not upload_parsed.hostname.lower().endswith(".r2.cloudflarestorage.com")
+        and upload_parsed.hostname.lower() not in allowed_callback_hosts
+    ):
         return False
 
     if callback_parsed.scheme != "https":
@@ -130,7 +137,7 @@ def validate_job_urls(
     return True
 
 
-@app.cls(gpu="T4", secrets=[secret], timeout=300, scaledown_window=30, max_containers=3)
+@app.cls(gpu="L4", secrets=[secret], timeout=300, scaledown_window=30, max_containers=3)
 class Converter:
     @modal.enter()
     def load(self) -> None:
@@ -141,6 +148,33 @@ class Converter:
 
         self.backend = TransformersBackend(MODEL_ID)
         self.backend.recognize(_tiny_png())
+
+    @modal.method()
+    def convert_bytes(self, pdf_bytes: bytes, first_page: int = 1, last_page: int | None = None) -> tuple[bytes, dict]:
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise ValueError("file_too_large")
+
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                tmp.write(pdf_bytes)
+                tmp_path = tmp.name
+
+            from src.ocr.pipeline import convert_pdf_ocr
+
+            first = max(1, int(first_page))
+            max_last = first + MAX_PAGES_PER_JOB - 1
+            last = min(int(last_page), max_last) if last_page is not None else max_last
+
+            return convert_pdf_ocr(
+                tmp_path,
+                backend=self.backend,
+                first_page=first,
+                last_page=last,
+            )
+        finally:
+            if tmp_path is not None and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
     @modal.method()
     def convert(self, job: dict) -> dict:
