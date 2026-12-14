@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 const PLAN_ENV: Record<string, string> = {
   pro: "DODO_PRODUCT_PRO",
   power: "DODO_PRODUCT_POWER",
+  single: "DODO_PRODUCT_SINGLE",
 };
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://mathpipe.arhanahmad.com";

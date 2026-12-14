@@ -60,13 +60,14 @@ export async function POST(req: Request) {
     return Response.json({ apiVersion: API_VERSION, received: true, duplicate: true });
   }
 
-  const planHint = (event.data?.plan ?? event.data?.metadata_plan ?? null) as PlanId | null;
+  const meta = (event.data?.metadata ?? null) as Record<string, unknown> | null;
+  const planHint = (meta?.plan ?? event.data?.plan ?? event.data?.metadata_plan ?? null) as PlanId | null;
   const transition = transitionForEvent(eventType, planHint);
-  const userId = (event.data?.user_id ?? event.data?.customer_id) as string | undefined;
+  const userId = (meta?.user_id ?? event.data?.user_id ?? event.data?.customer_id) as string | undefined;
 
   try {
     await insertBillingEvent({
-      provider: "kelviq",
+      provider: "dodo",
       eventId,
       type: eventType,
       userId: userId ?? null,
